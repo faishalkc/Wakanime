@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import '../models/anime.dart';
 import '../models/anime_import_data.dart';
+import 'timezone_service.dart';
 
 enum ImportErrorCode {
   noInternet,
@@ -337,11 +338,20 @@ class TenraiProvider implements SeasonAnimeProvider {
     String? releaseTimezone;
     final broadcast = item['broadcast'];
     if (broadcast is Map<String, dynamic>) {
-      releaseDay = normalizeBroadcastDay(broadcast['day'] as String?);
-      releaseTime = _normalizeBroadcastTime(broadcast['time'] as String?);
-      releaseTimezone = _normalizeBroadcastTimezone(
+      final rawDay = normalizeBroadcastDay(broadcast['day'] as String?);
+      final rawTime = _normalizeBroadcastTime(broadcast['time'] as String?);
+      final rawTimezone = _normalizeBroadcastTimezone(
         broadcast['timezone'] as String?,
       );
+
+      final canonical = TimezoneService.instance.normalizeToCanonical(
+        releaseDay: rawDay,
+        releaseTime: rawTime,
+        sourceTimezoneId: rawTimezone,
+      );
+      releaseDay = canonical.releaseDay;
+      releaseTime = canonical.releaseTime;
+      releaseTimezone = canonical.releaseTimezone;
     }
 
     return AnimeImportData(

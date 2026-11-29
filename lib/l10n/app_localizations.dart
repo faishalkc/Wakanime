@@ -460,13 +460,13 @@ abstract class AppLocalizations {
   /// No description provided for @timezoneFollowDeviceSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Use Android device timezone ({timezone})'**
-  String timezoneFollowDeviceSubtitle(String timezone);
+  /// **'Use Android device timezone'**
+  String get timezoneFollowDeviceSubtitle;
 
   /// No description provided for @timezoneManual.
   ///
   /// In en, this message translates to:
-  /// **'Manual Timezone'**
+  /// **'Manual'**
   String get timezoneManual;
 
   /// No description provided for @selectTimezoneTitle.
@@ -786,30 +786,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select time (e.g. 23:30)'**
   String get releaseTimeHint;
-
-  /// No description provided for @releaseTimezoneLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Broadcast Timezone'**
-  String get releaseTimezoneLabel;
-
-  /// No description provided for @releaseTimezoneHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Select source broadcast timezone'**
-  String get releaseTimezoneHint;
-
-  /// No description provided for @sourceBroadcastLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Source broadcast'**
-  String get sourceBroadcastLabel;
-
-  /// No description provided for @yourTimezonePreviewLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Your timezone ({timezone}): {schedule}'**
-  String yourTimezonePreviewLabel(String timezone, String schedule);
 
   /// No description provided for @statusLabel.
   ///

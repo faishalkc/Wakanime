@@ -150,11 +150,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final currentLanguageMode = widget.languageModeNotifier.value;
     final currentTimezoneMode = widget.timezoneModeNotifier.value;
     final isSystemTimezone = currentTimezoneMode == 'system';
-    final deviceTz = TimezoneService.instance.deviceTimezoneId;
-    final deviceOffset = TimezoneService.instance.formatUtcOffset(deviceTz);
-    final manualSubtitle = isSystemTimezone
-        ? l10n.selectTimezoneTitle
-        : '$currentTimezoneMode (${TimezoneService.instance.formatUtcOffset(currentTimezoneMode)})';
+    final manualSubtitle =
+        isSystemTimezone ? l10n.selectTimezoneTitle : currentTimezoneMode;
 
     return Scaffold(
       appBar: AppBar(
@@ -292,11 +289,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ListTile(
                           leading: const Icon(Icons.public),
                           title: Text(l10n.systemDefault),
-                          subtitle: Text(
-                            l10n.timezoneFollowDeviceSubtitle(
-                              '$deviceTz ($deviceOffset)',
-                            ),
-                          ),
+                          subtitle: Text(l10n.timezoneFollowDeviceSubtitle),
                           trailing: const Radio<String>(value: 'system'),
                           onTap: () => _updateTimezone('system'),
                         ),

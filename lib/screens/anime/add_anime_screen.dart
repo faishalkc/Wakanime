@@ -6,18 +6,21 @@ import '../../models/anime.dart';
 import '../../services/image_service.dart';
 import '../../services/timezone_service.dart';
 import '../../widgets/platform_urls_editor.dart';
-import '../../widgets/timezone_picker_sheet.dart';
 
 class AddAnimeScreen extends StatefulWidget {
   final String? initialSeason;
   final int? initialYear;
   final String? defaultTimezoneId;
+  final AnimeDao? animeDao;
+  final DateTime? referenceNow;
 
   const AddAnimeScreen({
     super.key,
     this.initialSeason,
     this.initialYear,
     this.defaultTimezoneId,
+    this.animeDao,
+    this.referenceNow,
   });
 
   @override
@@ -26,7 +29,7 @@ class AddAnimeScreen extends StatefulWidget {
 
 class _AddAnimeScreenState extends State<AddAnimeScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _animeDao = AnimeDao();
+  late final AnimeDao _animeDao = widget.animeDao ?? AnimeDao();
 
   late final TextEditingController _titleController;
   late final TextEditingController _yearController;
@@ -35,8 +38,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
 
   late String _selectedSeason;
   String? _selectedDay;
-  String? _selectedTimezone;
-  bool _timezoneTouched = false;
   String? _pickedImagePath;
   bool _isLoading = false;
 
@@ -52,29 +53,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
     _selectedSeason = widget.initialSeason?.toLowerCase() ?? 'fall';
     if (!Anime.validSeasons.contains(_selectedSeason)) {
       _selectedSeason = 'fall';
-    }
-
-    final initialTz = widget.defaultTimezoneId?.trim();
-    _selectedTimezone = (initialTz != null && initialTz.isNotEmpty)
-        ? initialTz
-        : TimezoneService.instance.effectiveTimezoneId(null);
-
-    if (initialTz == null || initialTz.isEmpty) {
-      _loadDefaultTimezoneSetting();
-    }
-  }
-
-  Future<void> _loadDefaultTimezoneSetting() async {
-    try {
-      final mode = await _animeDao.getSetting('timezone_mode');
-      final resolved = TimezoneService.instance.effectiveTimezoneId(mode);
-      if (mounted && !_timezoneTouched) {
-        setState(() {
-          _selectedTimezone = resolved;
-        });
-      }
-    } catch (_) {
-      // Keep initialized default timezone if settings read fails in tests.
     }
   }
 
@@ -132,19 +110,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
     }
   }
 
-  Future<void> _selectTimezone() async {
-    final picked = await showTimezonePickerSheet(
-      context,
-      currentTimezone: _selectedTimezone,
-      allowClear: true,
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _timezoneTouched = true;
-      _selectedTimezone = picked.isEmpty ? null : picked;
-    });
-  }
-
   Future<void> _saveAnime() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -159,17 +124,29 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
       final now = DateTime.now().toIso8601String();
       final platformUrls = PlatformUrlsEditor.toPlatformLinks(_platformEntries);
 
+      String? tzSetting = widget.defaultTimezoneId;
+      if (tzSetting == null || tzSetting.trim().isEmpty) {
+        tzSetting = await _animeDao.getSetting('timezone_mode');
+      }
+      final inputTimezone =
+          TimezoneService.instance.effectiveTimezoneId(tzSetting);
+      final rawTime = _timeController.text.trim();
+      final canonical = TimezoneService.instance.normalizeToCanonical(
+        releaseDay: _selectedDay,
+        releaseTime: rawTime.isEmpty ? null : rawTime,
+        sourceTimezoneId: inputTimezone,
+        referenceNow: widget.referenceNow,
+      );
+
       // 1. Insert anime record first to obtain its auto-increment ID
       final anime = Anime(
         title: _titleController.text.trim(),
         imagePath: null,
         season: _selectedSeason,
         seasonYear: year,
-        releaseDay: _selectedDay,
-        releaseTime: _timeController.text.trim().isEmpty
-            ? null
-            : _timeController.text.trim(),
-        releaseTimezone: _selectedTimezone,
+        releaseDay: canonical.releaseDay,
+        releaseTime: canonical.releaseTime,
+        releaseTimezone: canonical.releaseTimezone,
         platformUrls: platformUrls,
         createdAt: now,
         updatedAt: now,
@@ -215,9 +192,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final timezoneDisplay = _selectedTimezone == null
-        ? ''
-        : '$_selectedTimezone (${TimezoneService.instance.formatUtcOffset(_selectedTimezone!)})';
 
     return Scaffold(
       appBar: AppBar(
@@ -419,42 +393,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
                             )
                           : null,
                       border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Broadcast Timezone
-                  InkWell(
-                    onTap: _selectTimezone,
-                    child: InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: l10n.releaseTimezoneLabel,
-                        hintText: l10n.releaseTimezoneHint,
-                        prefixIcon: const Icon(Icons.public),
-                        suffixIcon: _selectedTimezone != null
-                            ? IconButton(
-                                icon: const Icon(Icons.clear),
-                                onPressed: () {
-                                  setState(() {
-                                    _timezoneTouched = true;
-                                    _selectedTimezone = null;
-                                  });
-                                },
-                              )
-                            : const Icon(Icons.arrow_drop_down),
-                        border: const OutlineInputBorder(),
-                      ),
-                      child: Text(
-                        timezoneDisplay.isNotEmpty
-                            ? timezoneDisplay
-                            : l10n.notSpecified,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: timezoneDisplay.isNotEmpty
-                              ? theme.colorScheme.onSurface
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
                     ),
                   ),
                   const SizedBox(height: 20),

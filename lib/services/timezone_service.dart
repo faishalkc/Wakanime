@@ -17,6 +17,7 @@ class ConvertedBroadcast {
 }
 
 class TimezoneService {
+  static const String canonicalTimezoneId = 'Asia/Tokyo';
   static final TimezoneService instance = TimezoneService._init();
   static const MethodChannel _channel =
       MethodChannel('com.faishalkc.wakanime/timezone');
@@ -183,10 +184,45 @@ class TimezoneService {
     }
 
     if (day == null) {
+      if (parsedTime == null) {
+        return ConvertedBroadcast(
+          day: null,
+          time: safeTimeDisplay,
+          isConverted: false,
+        );
+      }
+
+      final sourceLoc = tryGetLocation(releaseTimezone);
+      final targetLoc = tryGetLocation(targetTimezoneId);
+      final formattedSourceTime =
+          '${parsedTime.hour.toString().padLeft(2, '0')}:${parsedTime.minute.toString().padLeft(2, '0')}';
+
+      if (sourceLoc == null || targetLoc == null) {
+        return ConvertedBroadcast(
+          day: null,
+          time: formattedSourceTime,
+          isConverted: false,
+        );
+      }
+
+      final nowInSource = referenceNow != null
+          ? tz.TZDateTime.from(referenceNow.toUtc(), sourceLoc)
+          : tz.TZDateTime.now(sourceLoc);
+      final sourceDateTime = tz.TZDateTime(
+        sourceLoc,
+        nowInSource.year,
+        nowInSource.month,
+        nowInSource.day,
+        parsedTime.hour,
+        parsedTime.minute,
+      );
+      final targetDateTime = tz.TZDateTime.from(sourceDateTime, targetLoc);
+      final convertedTime =
+          '${targetDateTime.hour.toString().padLeft(2, '0')}:${targetDateTime.minute.toString().padLeft(2, '0')}';
       return ConvertedBroadcast(
         day: null,
-        time: safeTimeDisplay,
-        isConverted: false,
+        time: convertedTime,
+        isConverted: sourceLoc.name != targetLoc.name,
       );
     }
 
@@ -235,7 +271,52 @@ class TimezoneService {
     return ConvertedBroadcast(
       day: convertedDay,
       time: convertedTime,
-      isConverted: true,
+      isConverted: sourceLoc.name != targetLoc.name,
+    );
+  }
+
+  /// Normalizes a release schedule from [sourceTimezoneId] to Wakanime's
+  /// canonical [canonicalTimezoneId] (`Asia/Tokyo`).
+  ///
+  /// When both [releaseDay] and [releaseTime] are absent, returns all-null fields
+  /// so `release_timezone` never exists without an actual schedule.
+  ({String? releaseDay, String? releaseTime, String? releaseTimezone})
+      normalizeToCanonical({
+    required String? releaseDay,
+    required String? releaseTime,
+    required String? sourceTimezoneId,
+    DateTime? referenceNow,
+  }) {
+    ensureInitialized();
+
+    final day = canonicalWeekday(releaseDay);
+    final parsedTime = parseHourMinute(releaseTime);
+    final rawTime = releaseTime?.trim();
+    final safeTime = parsedTime != null
+        ? '${parsedTime.hour.toString().padLeft(2, '0')}:${parsedTime.minute.toString().padLeft(2, '0')}'
+        : (rawTime != null && rawTime.isNotEmpty ? rawTime : null);
+
+    if (day == null && safeTime == null) {
+      return (releaseDay: null, releaseTime: null, releaseTimezone: null);
+    }
+
+    final validSourceTz = normalizeIanaOrNull(sourceTimezoneId);
+    if (validSourceTz == null) {
+      return (releaseDay: day, releaseTime: safeTime, releaseTimezone: null);
+    }
+
+    final converted = convertBroadcast(
+      releaseDay: day,
+      releaseTime: safeTime,
+      releaseTimezone: validSourceTz,
+      targetTimezoneId: canonicalTimezoneId,
+      referenceNow: referenceNow,
+    );
+
+    return (
+      releaseDay: converted?.day ?? day,
+      releaseTime: converted?.time ?? safeTime,
+      releaseTimezone: canonicalTimezoneId,
     );
   }
 

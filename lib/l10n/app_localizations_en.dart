@@ -230,12 +230,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timezoneSection => 'Timezone';
 
   @override
-  String timezoneFollowDeviceSubtitle(String timezone) {
-    return 'Use Android device timezone ($timezone)';
-  }
+  String get timezoneFollowDeviceSubtitle => 'Use Android device timezone';
 
   @override
-  String get timezoneManual => 'Manual Timezone';
+  String get timezoneManual => 'Manual';
 
   @override
   String get selectTimezoneTitle => 'Select Timezone';
@@ -401,20 +399,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get releaseTimeHint => 'Select time (e.g. 23:30)';
-
-  @override
-  String get releaseTimezoneLabel => 'Broadcast Timezone';
-
-  @override
-  String get releaseTimezoneHint => 'Select source broadcast timezone';
-
-  @override
-  String get sourceBroadcastLabel => 'Source broadcast';
-
-  @override
-  String yourTimezonePreviewLabel(String timezone, String schedule) {
-    return 'Your timezone ($timezone): $schedule';
-  }
 
   @override
   String get statusLabel => 'Status';

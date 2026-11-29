@@ -203,7 +203,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get appearanceSection => 'Tampilan';
 
   @override
-  String get systemDefault => 'Bawaan Sistem';
+  String get systemDefault => 'Default Sistem';
 
   @override
   String get followSystemThemeSubtitle => 'Ikuti mode gelap/terang sistem';
@@ -230,12 +230,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get timezoneSection => 'Zona Waktu';
 
   @override
-  String timezoneFollowDeviceSubtitle(String timezone) {
-    return 'Gunakan zona waktu perangkat Android ($timezone)';
-  }
+  String get timezoneFollowDeviceSubtitle =>
+      'Gunakan zona waktu perangkat Android';
 
   @override
-  String get timezoneManual => 'Zona Waktu Manual';
+  String get timezoneManual => 'Manual';
 
   @override
   String get selectTimezoneTitle => 'Pilih Zona Waktu';
@@ -401,20 +400,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get releaseTimeHint => 'Pilih jam (mis. 23:30)';
-
-  @override
-  String get releaseTimezoneLabel => 'Zona Waktu Siaran';
-
-  @override
-  String get releaseTimezoneHint => 'Pilih zona waktu sumber siaran';
-
-  @override
-  String get sourceBroadcastLabel => 'Jadwal siaran sumber';
-
-  @override
-  String yourTimezonePreviewLabel(String timezone, String schedule) {
-    return 'Zona waktu Anda ($timezone): $schedule';
-  }
 
   @override
   String get statusLabel => 'Status';

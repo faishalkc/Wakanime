@@ -154,13 +154,8 @@
   "languageIndonesian": "Bahasa Indonesia",
 
   "timezoneSection": "Timezone",
-  "timezoneFollowDeviceSubtitle": "Use Android device timezone ({timezone})",
-  "@timezoneFollowDeviceSubtitle": {
-    "placeholders": {
-      "timezone": { "type": "String" }
-    }
-  },
-  "timezoneManual": "Manual Timezone",
+  "timezoneFollowDeviceSubtitle": "Use Android device timezone",
+  "timezoneManual": "Manual",
   "selectTimezoneTitle": "Select Timezone",
   "searchTimezoneHint": "Search IANA timezone (e.g. Asia/Jakarta)...",
   "noTimezoneFound": "No matching timezone found.",
@@ -229,16 +224,6 @@
   "releaseDayLabel": "Release Day",
   "releaseTimeLabel": "Release Time",
   "releaseTimeHint": "Select time (e.g. 23:30)",
-  "releaseTimezoneLabel": "Broadcast Timezone",
-  "releaseTimezoneHint": "Select source broadcast timezone",
-  "sourceBroadcastLabel": "Source broadcast",
-  "yourTimezonePreviewLabel": "Your timezone ({timezone}): {schedule}",
-  "@yourTimezonePreviewLabel": {
-    "placeholders": {
-      "timezone": { "type": "String" },
-      "schedule": { "type": "String" }
-    }
-  },
   "statusLabel": "Status",
   "notInWatchlist": "Not in Watchlist",
   "saveAnimeAction": "Save Anime",

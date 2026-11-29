@@ -7,18 +7,19 @@ import '../../models/watchlist.dart';
 import '../../services/image_service.dart';
 import '../../services/timezone_service.dart';
 import '../../widgets/platform_urls_editor.dart';
-import '../../widgets/timezone_picker_sheet.dart';
 
 class EditAnimeScreen extends StatefulWidget {
   final Anime anime;
   final String? activeTimezoneId;
   final AnimeDao? animeDao;
+  final DateTime? referenceNow;
 
   const EditAnimeScreen({
     super.key,
     required this.anime,
     this.activeTimezoneId,
     this.animeDao,
+    this.referenceNow,
   });
 
   @override
@@ -36,7 +37,8 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
 
   late String _selectedSeason;
   String? _selectedDay;
-  String? _selectedTimezone;
+  String? _initialDisplayedDay;
+  String? _initialDisplayedTime;
   String? _activeUserTimezoneId;
   String? _selectedWatchlistStatus;
   bool _watchlistLoaded = false;
@@ -53,7 +55,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     final anime = widget.anime;
     _titleController = TextEditingController(text: anime.title);
     _yearController = TextEditingController(text: anime.seasonYear.toString());
-    _timeController = TextEditingController(text: anime.releaseTime ?? '');
+    _timeController = TextEditingController();
 
     _platformEntries = anime.platformUrls
         .map(
@@ -69,27 +71,58 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
       _selectedSeason = 'fall';
     }
 
-    _selectedDay = anime.releaseDay;
-    _selectedTimezone = anime.releaseTimezone;
-    _activeUserTimezoneId = widget.activeTimezoneId;
     _currentImagePath = anime.imagePath;
-    _loadWatchlistStatus();
-    if (_activeUserTimezoneId == null) {
-      _loadUserTimezoneSetting();
+
+    final providedTz = widget.activeTimezoneId?.trim();
+    if (providedTz != null && providedTz.isNotEmpty) {
+      _activeUserTimezoneId = TimezoneService.instance.effectiveTimezoneId(providedTz);
+      _applyConvertedSchedule(_activeUserTimezoneId!);
+      _loadWatchlistStatus();
+    } else {
+      _isLoading = true;
+      _loadInitialState();
     }
   }
 
-  Future<void> _loadUserTimezoneSetting() async {
+  void _applyConvertedSchedule(String userTimezoneId) {
+    final anime = widget.anime;
+    final converted = TimezoneService.instance.convertBroadcast(
+      releaseDay: anime.releaseDay,
+      releaseTime: anime.releaseTime,
+      releaseTimezone: anime.releaseTimezone,
+      targetTimezoneId: userTimezoneId,
+      referenceNow: widget.referenceNow,
+    );
+    _selectedDay = converted?.day ?? anime.releaseDay;
+    final displayTime = converted?.time ?? anime.releaseTime ?? '';
+    _timeController.text = displayTime;
+    _initialDisplayedDay = _selectedDay;
+    _initialDisplayedTime = displayTime.trim().isEmpty ? null : displayTime.trim();
+  }
+
+  Future<void> _loadInitialState() async {
+    String? mode;
     try {
-      final mode = await _animeDao.getSetting('timezone_mode');
-      final resolved = TimezoneService.instance.effectiveTimezoneId(mode);
-      if (mounted) {
-        setState(() {
-          _activeUserTimezoneId = resolved;
-        });
-      }
+      mode = await _animeDao.getSetting('timezone_mode');
     } catch (_) {
-      // Optional preview falls back cleanly when settings read is unavailable.
+      mode = null;
+    }
+    final resolvedTz = TimezoneService.instance.effectiveTimezoneId(mode);
+
+    final animeId = widget.anime.id;
+    Watchlist? watchlist;
+    if (animeId != null) {
+      watchlist = await _animeDao.getWatchlistByAnimeId(animeId);
+    }
+
+    if (mounted) {
+      setState(() {
+        _activeUserTimezoneId = resolvedTz;
+        _applyConvertedSchedule(resolvedTz);
+        _selectedWatchlistStatus = watchlist?.status;
+        _watchlistLoaded = true;
+        _isLoading = false;
+      });
     }
   }
 
@@ -167,18 +200,6 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     }
   }
 
-  Future<void> _selectTimezone() async {
-    final picked = await showTimezonePickerSheet(
-      context,
-      currentTimezone: _selectedTimezone,
-      allowClear: true,
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _selectedTimezone = picked.isEmpty ? null : picked;
-    });
-  }
-
   Future<void> _updateAnime() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -205,9 +226,41 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
       }
 
       final platformUrls = PlatformUrlsEditor.toPlatformLinks(_platformEntries);
-      final normalizedTime = _timeController.text.trim().isEmpty
+      final normalizedInputTime = _timeController.text.trim().isEmpty
           ? null
           : _timeController.text.trim();
+
+      String? canonicalDay;
+      String? canonicalTime;
+      String? canonicalTimezone;
+
+      if (_selectedDay == null && normalizedInputTime == null) {
+        canonicalDay = null;
+        canonicalTime = null;
+        canonicalTimezone = null;
+      } else if (_selectedDay == _initialDisplayedDay &&
+          normalizedInputTime == _initialDisplayedTime) {
+        // Schedule fields were not edited: preserve canonical DB values without double conversion.
+        canonicalDay = widget.anime.releaseDay;
+        canonicalTime = widget.anime.releaseTime;
+        canonicalTimezone = widget.anime.releaseTimezone;
+      } else {
+        String? tzSetting = _activeUserTimezoneId ?? widget.activeTimezoneId;
+        if (tzSetting == null || tzSetting.trim().isEmpty) {
+          tzSetting = await _animeDao.getSetting('timezone_mode');
+        }
+        final inputTimezone =
+            TimezoneService.instance.effectiveTimezoneId(tzSetting);
+        final normalized = TimezoneService.instance.normalizeToCanonical(
+          releaseDay: _selectedDay,
+          releaseTime: normalizedInputTime,
+          sourceTimezoneId: inputTimezone,
+          referenceNow: widget.referenceNow,
+        );
+        canonicalDay = normalized.releaseDay;
+        canonicalTime = normalized.releaseTime;
+        canonicalTimezone = normalized.releaseTimezone;
+      }
 
       final updatedAnime = widget.anime.copyWith(
         title: _titleController.text.trim(),
@@ -215,12 +268,12 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
         clearImagePath: finalImagePath == null,
         season: _selectedSeason,
         seasonYear: year,
-        releaseDay: _selectedDay,
-        clearReleaseDay: _selectedDay == null,
-        releaseTime: normalizedTime,
-        clearReleaseTime: normalizedTime == null,
-        releaseTimezone: _selectedTimezone,
-        clearReleaseTimezone: _selectedTimezone == null,
+        releaseDay: canonicalDay,
+        clearReleaseDay: canonicalDay == null,
+        releaseTime: canonicalTime,
+        clearReleaseTime: canonicalTime == null,
+        releaseTimezone: canonicalTimezone,
+        clearReleaseTimezone: canonicalTimezone == null,
         platformUrls: platformUrls,
         updatedAt: DateTime.now().toIso8601String(),
       );
@@ -306,44 +359,10 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     );
   }
 
-  String? _buildTimezonePreview(AppLocalizations l10n) {
-    final targetTz = _activeUserTimezoneId;
-    final sourceTz = _selectedTimezone;
-    if (targetTz == null || sourceTz == null || sourceTz == targetTz) {
-      return null;
-    }
-
-    final converted = TimezoneService.instance.convertBroadcast(
-      releaseDay: _selectedDay,
-      releaseTime: _timeController.text.trim().isEmpty
-          ? null
-          : _timeController.text.trim(),
-      releaseTimezone: sourceTz,
-      targetTimezoneId: targetTz,
-    );
-    if (converted == null || !converted.isConverted) return null;
-
-    final dayText = converted.day != null
-        ? TimezoneService.localizedWeekday(l10n, converted.day!)
-        : null;
-    final timeText = converted.time;
-    final schedule = [
-      ?dayText,
-      ?timeText,
-    ].join(' • ');
-    if (schedule.isEmpty) return null;
-
-    return l10n.yourTimezonePreviewLabel(targetTz, schedule);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final timezoneDisplay = _selectedTimezone == null
-        ? ''
-        : '$_selectedTimezone (${TimezoneService.instance.formatUtcOffset(_selectedTimezone!)})';
-    final previewText = _buildTimezonePreview(l10n);
 
     Widget imagePreviewWidget;
     final bool hasImage = !_imageRemoved &&
@@ -516,60 +535,6 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                       border: const OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  InkWell(
-                    onTap: _selectTimezone,
-                    child: InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: l10n.releaseTimezoneLabel,
-                        hintText: l10n.releaseTimezoneHint,
-                        prefixIcon: const Icon(Icons.public),
-                        suffixIcon: _selectedTimezone != null
-                            ? IconButton(
-                                icon: const Icon(Icons.clear),
-                                onPressed: () {
-                                  setState(() {
-                                    _selectedTimezone = null;
-                                  });
-                                },
-                              )
-                            : const Icon(Icons.arrow_drop_down),
-                        border: const OutlineInputBorder(),
-                      ),
-                      child: Text(
-                        timezoneDisplay.isNotEmpty
-                            ? timezoneDisplay
-                            : l10n.notSpecified,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: timezoneDisplay.isNotEmpty
-                              ? theme.colorScheme.onSurface
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (previewText != null) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          size: 15,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            previewText,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                   const SizedBox(height: 24),
 
                   // Streaming Platforms

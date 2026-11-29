@@ -275,5 +275,61 @@ void main() {
       expect(summerSchedule.single.day, 'Monday');
       expect(summerSchedule.single.entries.single.displayTime, '21:00');
     });
+
+    test('buildWeeklySchedule groups and sorts by converted weekday/time across Tokyo, WIB, WITA, and WIT', () {
+      final items = [
+        // Asia/Tokyo Sunday 01:30 -> Asia/Jakarta Saturday 23:30 (moves to Saturday!)
+        _makeItem(
+          id: 30,
+          title: 'Tokyo Early Sunday',
+          releaseDay: 'Sunday',
+          releaseTime: '01:30',
+          releaseTimezone: 'Asia/Tokyo',
+        ),
+        // Asia/Tokyo Saturday 23:30 -> Asia/Jakarta Saturday 21:30 (same day, earlier)
+        _makeItem(
+          id: 31,
+          title: 'Tokyo Late Saturday',
+          releaseDay: 'Saturday',
+          releaseTime: '23:30',
+          releaseTimezone: 'Asia/Tokyo',
+        ),
+      ];
+
+      final wibSchedule = buildWeeklySchedule(
+        items,
+        targetTimezoneId: 'Asia/Jakarta',
+        referenceNow: DateTime.utc(2026, 10, 15),
+      );
+      expect(wibSchedule.length, 1);
+      expect(wibSchedule.single.day, 'Saturday');
+      expect(
+        wibSchedule.single.entries.map((e) => '${e.item.anime.title}@${e.displayTime}').toList(),
+        [
+          'Tokyo Late Saturday@21:30',
+          'Tokyo Early Sunday@23:30',
+        ],
+      );
+
+      // In WITA (UTC+8), Tokyo Sunday 01:30 is Sunday 00:30; Saturday 23:30 is Saturday 22:30.
+      final witaSchedule = buildWeeklySchedule(
+        items,
+        targetTimezoneId: 'Asia/Makassar',
+        referenceNow: DateTime.utc(2026, 10, 15),
+      );
+      expect(witaSchedule.map((d) => d.day).toList(), ['Saturday', 'Sunday']);
+      expect(witaSchedule[0].entries.single.displayTime, '22:30');
+      expect(witaSchedule[1].entries.single.displayTime, '00:30');
+
+      // In WIT (UTC+9), times match Tokyo.
+      final witSchedule = buildWeeklySchedule(
+        items,
+        targetTimezoneId: 'Asia/Jayapura',
+        referenceNow: DateTime.utc(2026, 10, 15),
+      );
+      expect(witSchedule.map((d) => d.day).toList(), ['Saturday', 'Sunday']);
+      expect(witSchedule[0].entries.single.displayTime, '23:30');
+      expect(witSchedule[1].entries.single.displayTime, '01:30');
+    });
   });
 }

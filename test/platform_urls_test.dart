@@ -243,10 +243,8 @@ void main() {
       expect(find.text('Fall 2022'), findsOneWidget);
       expect(find.text('TV Series'), findsOneWidget);
       expect(find.text('Minggu · 22:30'), findsOneWidget);
-      expect(
-        find.text('Jadwal siaran sumber: Senin · 00:30 (Asia/Tokyo)'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Asia/Tokyo'), findsNothing);
+      expect(find.textContaining('Asia/Jakarta'), findsNothing);
     });
   });
 }

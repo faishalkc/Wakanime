@@ -234,7 +234,7 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
     }
   }
 
-  ({String primary, String? sourceNote}) _formatBroadcast(
+  String _formatBroadcast(
     Anime anime,
     AppLocalizations l10n,
     String targetTimezoneId,
@@ -259,29 +259,10 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
     ].join(' · ');
 
     if (primary.isEmpty) {
-      return (primary: l10n.notSpecified, sourceNote: null);
+      return l10n.notSpecified;
     }
 
-    String? sourceNote;
-    final sourceTz = anime.releaseTimezone?.trim();
-    if (converted != null &&
-        converted.isConverted &&
-        sourceTz != null &&
-        sourceTz.isNotEmpty &&
-        sourceTz != targetTimezoneId) {
-      final srcDay = anime.releaseDay?.trim();
-      final srcTime = anime.releaseTime?.trim();
-      final srcParts = [
-        if (srcDay != null && srcDay.isNotEmpty)
-          TimezoneService.localizedWeekday(l10n, srcDay),
-        if (srcTime != null && srcTime.isNotEmpty) srcTime,
-      ].join(' · ');
-      if (srcParts.isNotEmpty) {
-        sourceNote = '${l10n.sourceBroadcastLabel}: $srcParts ($sourceTz)';
-      }
-    }
-
-    return (primary: primary, sourceNote: sourceNote);
+    return primary;
   }
 
   @override
@@ -498,35 +479,17 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
           ),
           const SizedBox(height: 8),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Icon(
-                  Icons.schedule,
-                  size: 18,
-                  color: theme.colorScheme.primary,
-                ),
+              Icon(
+                Icons.schedule,
+                size: 18,
+                color: theme.colorScheme.primary,
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      broadcastInfo.primary,
-                      style: theme.textTheme.bodyLarge,
-                    ),
-                    if (broadcastInfo.sourceNote != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        broadcastInfo.sourceNote!,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
+                child: Text(
+                  broadcastInfo,
+                  style: theme.textTheme.bodyLarge,
                 ),
               ),
             ],
