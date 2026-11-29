@@ -477,7 +477,7 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
             ],
           ),
 
-          const Divider(height: 32),
+          const Divider(height: 28),
 
           // Platforms (read-only list + inline edit affordance beside section title)
           Row(
@@ -489,13 +489,11 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              TextButton.icon(
+              IconButton(
                 onPressed: _showEditPlatformsSheet,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: Text(l10n.editPlatformsAction),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
+                icon: const Icon(Icons.tune, size: 20),
+                tooltip: l10n.editPlatformsAction,
+                visualDensity: VisualDensity.compact,
               ),
             ],
           ),
@@ -532,7 +530,7 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
               ),
             ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 22),
 
           // Broadcast (read-only)
           Text(
@@ -579,6 +577,8 @@ class _PlatformReadOnlyTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
 
     return ListTile(
+      visualDensity: const VisualDensity(vertical: -1),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       leading: Icon(
         Icons.tv,
         color: theme.colorScheme.primary,

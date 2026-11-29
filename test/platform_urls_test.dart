@@ -315,9 +315,12 @@ void main() {
       expect(dao.watchlist?.status, Watchlist.statusWatching);
       expect(find.text('Watching'), findsOneWidget);
 
-      // Edit Platforms beside "Platforms" title
-      expect(find.text('Edit Platforms'), findsOneWidget);
-      await tester.tap(find.text('Edit Platforms'));
+      // Edit Platforms icon-only button beside "Platforms" title (visually distinct from AppBar Edit Anime icon)
+      expect(find.text('Edit Platforms'), findsNothing);
+      expect(find.byTooltip('Edit Platforms'), findsOneWidget);
+      expect(find.byIcon(Icons.tune), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      await tester.tap(find.byTooltip('Edit Platforms'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Add Platform'));
@@ -405,7 +408,7 @@ void main() {
       expect(dao.watchlist?.status, Watchlist.statusCompleted);
       expect(find.text('Completed'), findsOneWidget);
 
-      await tester.tap(find.text('Edit Platforms'));
+      await tester.tap(find.byTooltip('Edit Platforms'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextFormField, 'Netflix'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Crunchyroll'), findsOneWidget);
