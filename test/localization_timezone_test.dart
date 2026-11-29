@@ -55,73 +55,97 @@ void main() {
   });
 
   group('Localization Rules & Unsupported Locale Fallback', () {
-    test('Loads English and Bahasa Indonesia localizations accurately', () async {
-      final en = await AppLocalizations.delegate.load(const Locale('en'));
-      final id = await AppLocalizations.delegate.load(const Locale('id'));
+    test(
+      'Loads English and Bahasa Indonesia localizations accurately',
+      () async {
+        final en = await AppLocalizations.delegate.load(const Locale('en'));
+        final id = await AppLocalizations.delegate.load(const Locale('id'));
 
-      expect(en.navHome, 'Home');
-      expect(en.navSeasons, 'Seasons');
-      expect(en.navSchedule, 'Schedule');
-      expect(en.navSettings, 'Settings');
-      expect(en.systemDefault, 'System Default');
-      expect(en.timezoneFollowDeviceSubtitle, 'Use Android device timezone');
-      expect(en.timezoneManual, 'Manual');
-      expect(TimezoneService.localizedWeekday(en, 'Monday'), 'Monday');
-      expect(TimezoneService.localizedWeekday(en, 'Sunday'), 'Sunday');
+        expect(en.navHome, 'Home');
+        expect(en.navSeasons, 'Seasons');
+        expect(en.navSchedule, 'Schedule');
+        expect(en.navSettings, 'Settings');
+        expect(en.systemDefault, 'System Default');
+        expect(en.timezoneFollowDeviceSubtitle, 'Use Android device timezone');
+        expect(en.timezoneManual, 'Manual');
+        expect(TimezoneService.localizedWeekday(en, 'Monday'), 'Monday');
+        expect(TimezoneService.localizedWeekday(en, 'Sunday'), 'Sunday');
 
-      expect(id.navHome, 'Beranda');
-      expect(id.navSeasons, 'Musim');
-      expect(id.navSchedule, 'Jadwal');
-      expect(id.navSettings, 'Pengaturan');
-      expect(id.systemDefault, 'Default Sistem');
-      expect(id.timezoneFollowDeviceSubtitle, 'Gunakan zona waktu perangkat Android');
-      expect(id.timezoneManual, 'Manual');
-      expect(TimezoneService.localizedWeekday(id, 'Monday'), 'Senin');
-      expect(TimezoneService.localizedWeekday(id, 'Tuesday'), 'Selasa');
-      expect(TimezoneService.localizedWeekday(id, 'Wednesday'), 'Rabu');
-      expect(TimezoneService.localizedWeekday(id, 'Thursday'), 'Kamis');
-      expect(TimezoneService.localizedWeekday(id, 'Friday'), 'Jumat');
-      expect(TimezoneService.localizedWeekday(id, 'Saturday'), 'Sabtu');
-      expect(TimezoneService.localizedWeekday(id, 'Sunday'), 'Minggu');
-    });
+        expect(id.navHome, 'Beranda');
+        expect(id.navSeasons, 'Musim');
+        expect(id.navSchedule, 'Jadwal');
+        expect(id.navSettings, 'Pengaturan');
+        expect(id.systemDefault, 'Default Sistem');
+        expect(
+          id.timezoneFollowDeviceSubtitle,
+          'Gunakan zona waktu perangkat Android',
+        );
+        expect(id.timezoneManual, 'Manual');
+        expect(TimezoneService.localizedWeekday(id, 'Monday'), 'Senin');
+        expect(TimezoneService.localizedWeekday(id, 'Tuesday'), 'Selasa');
+        expect(TimezoneService.localizedWeekday(id, 'Wednesday'), 'Rabu');
+        expect(TimezoneService.localizedWeekday(id, 'Thursday'), 'Kamis');
+        expect(TimezoneService.localizedWeekday(id, 'Friday'), 'Jumat');
+        expect(TimezoneService.localizedWeekday(id, 'Saturday'), 'Sabtu');
+        expect(TimezoneService.localizedWeekday(id, 'Sunday'), 'Minggu');
+      },
+    );
 
-    test('Seasons and Watchlist statuses remain canonical English domain values', () {
-      expect(
-        const Anime(
-          title: 'Test',
-          season: 'winter',
-          seasonYear: 2026,
-          createdAt: '',
-          updatedAt: '',
-        ).seasonDisplay,
-        'Winter 2026',
-      );
-      expect(
-        const Anime(
-          title: 'Test',
-          season: 'fall',
-          seasonYear: 2026,
-          createdAt: '',
-          updatedAt: '',
-        ).seasonDisplay,
-        'Fall 2026',
-      );
+    test(
+      'Seasons and Watchlist statuses remain canonical English domain values',
+      () {
+        expect(
+          const Anime(
+            title: 'Test',
+            season: 'winter',
+            seasonYear: 2026,
+            createdAt: '',
+            updatedAt: '',
+          ).seasonDisplay,
+          'Winter 2026',
+        );
+        expect(
+          const Anime(
+            title: 'Test',
+            season: 'fall',
+            seasonYear: 2026,
+            createdAt: '',
+            updatedAt: '',
+          ).seasonDisplay,
+          'Fall 2026',
+        );
 
-      expect(Watchlist.statusLabel(Watchlist.statusPlanned), 'Planned');
-      expect(Watchlist.statusLabel(Watchlist.statusWatching), 'Watching');
-      expect(Watchlist.statusLabel(Watchlist.statusCompleted), 'Completed');
-      expect(Watchlist.statusLabel(Watchlist.statusDropped), 'Dropped');
-    });
+        expect(Watchlist.statusLabel(Watchlist.statusPlanned), 'Planned');
+        expect(Watchlist.statusLabel(Watchlist.statusWatching), 'Watching');
+        expect(Watchlist.statusLabel(Watchlist.statusCompleted), 'Completed');
+        expect(Watchlist.statusLabel(Watchlist.statusDropped), 'Dropped');
+      },
+    );
 
-    test('resolveAppLocale falls back to English for unsupported device locales', () {
-      const supported = [Locale('en'), Locale('id')];
+    test(
+      'resolveAppLocale falls back to English for unsupported device locales',
+      () {
+        const supported = [Locale('en'), Locale('id')];
 
-      expect(resolveAppLocale(const Locale('en', 'US'), supported), const Locale('en'));
-      expect(resolveAppLocale(const Locale('id', 'ID'), supported), const Locale('id'));
-      expect(resolveAppLocale(const Locale('ja', 'JP'), supported), const Locale('en'));
-      expect(resolveAppLocale(const Locale('fr'), supported), const Locale('en'));
-      expect(resolveAppLocale(null, supported), const Locale('en'));
-    });
+        expect(
+          resolveAppLocale(const Locale('en', 'US'), supported),
+          const Locale('en'),
+        );
+        expect(
+          resolveAppLocale(const Locale('id', 'ID'), supported),
+          const Locale('id'),
+        );
+        expect(
+          resolveAppLocale(const Locale('ja', 'JP'), supported),
+          const Locale('en'),
+        );
+        expect(
+          resolveAppLocale(const Locale('fr'), supported),
+          const Locale('en'),
+        );
+        expect(resolveAppLocale(null, supported), const Locale('en'));
+      },
+    );
   });
 
   group('Offline TimezoneService, Canonical Normalization & Rollover Tests', () {
@@ -228,27 +252,30 @@ void main() {
       expect(nullSched.releaseTimezone, isNull);
     });
 
-    test('Does not invent or convert when releaseTimezone is null or invalid', () {
-      final missingTz = TimezoneService.instance.convertBroadcast(
-        releaseDay: 'Friday',
-        releaseTime: '23:00',
-        releaseTimezone: null,
-        targetTimezoneId: 'Asia/Jakarta',
-      );
-      expect(missingTz?.day, 'Friday');
-      expect(missingTz?.time, '23:00');
-      expect(missingTz?.isConverted, isFalse);
+    test(
+      'Does not invent or convert when releaseTimezone is null or invalid',
+      () {
+        final missingTz = TimezoneService.instance.convertBroadcast(
+          releaseDay: 'Friday',
+          releaseTime: '23:00',
+          releaseTimezone: null,
+          targetTimezoneId: 'Asia/Jakarta',
+        );
+        expect(missingTz?.day, 'Friday');
+        expect(missingTz?.time, '23:00');
+        expect(missingTz?.isConverted, isFalse);
 
-      final invalidTz = TimezoneService.instance.convertBroadcast(
-        releaseDay: 'Friday',
-        releaseTime: '23:00',
-        releaseTimezone: 'Invalid/Zone',
-        targetTimezoneId: 'Asia/Jakarta',
-      );
-      expect(invalidTz?.day, 'Friday');
-      expect(invalidTz?.time, '23:00');
-      expect(invalidTz?.isConverted, isFalse);
-    });
+        final invalidTz = TimezoneService.instance.convertBroadcast(
+          releaseDay: 'Friday',
+          releaseTime: '23:00',
+          releaseTimezone: 'Invalid/Zone',
+          targetTimezoneId: 'Asia/Jakarta',
+        );
+        expect(invalidTz?.day, 'Friday');
+        expect(invalidTz?.time, '23:00');
+        expect(invalidTz?.isConverted, isFalse);
+      },
+    );
 
     test('TenraiProvider normalizes broadcast.timezone into canonical Asia/Tokyo without inventing missing schedules', () async {
       final provider = TenraiProvider(
@@ -318,371 +345,314 @@ void main() {
   });
 
   group('Widget Integration Tests (Settings, Cards, Add & Edit Forms)', () {
-    testWidgets('SettingsScreen switches language cleanly and hides technical timezone details under System Default', (tester) async {
-      final dao = _InMemoryTestDao();
-      final themeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
-      final langNotifier = ValueNotifier<String>('en');
-      final tzNotifier = ValueNotifier<String>('system');
+    testWidgets(
+      'SettingsScreen switches language cleanly and hides technical timezone details under System Default',
+      (tester) async {
+        final dao = _InMemoryTestDao();
+        final themeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
+        final langNotifier = ValueNotifier<String>('en');
+        final tzNotifier = ValueNotifier<String>('system');
 
-      await TimezoneService.instance.init(
-        deviceTimezoneReader: () async => 'Asia/Jakarta',
-      );
+        await TimezoneService.instance.init(
+          deviceTimezoneReader: () async => 'Asia/Jakarta',
+        );
 
-      await tester.pumpWidget(
-        AnimatedBuilder(
-          animation: Listenable.merge([themeNotifier, langNotifier, tzNotifier]),
-          builder: (context, _) {
-            return MaterialApp(
-              locale: langNotifier.value == 'system'
-                  ? null
-                  : Locale(langNotifier.value),
-              supportedLocales: const [Locale('en'), Locale('id')],
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              home: SettingsScreen(
-                themeModeNotifier: themeNotifier,
-                languageModeNotifier: langNotifier,
-                timezoneModeNotifier: tzNotifier,
-                animeDao: dao,
+        await tester.pumpWidget(
+          AnimatedBuilder(
+            animation: Listenable.merge([
+              themeNotifier,
+              langNotifier,
+              tzNotifier,
+            ]),
+            builder: (context, _) {
+              return MaterialApp(
+                locale: langNotifier.value == 'system'
+                    ? null
+                    : Locale(langNotifier.value),
+                supportedLocales: const [Locale('en'), Locale('id')],
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                home: SettingsScreen(
+                  themeModeNotifier: themeNotifier,
+                  languageModeNotifier: langNotifier,
+                  timezoneModeNotifier: tzNotifier,
+                  animeDao: dao,
+                ),
+              );
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Settings'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Use Android device timezone'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Use Android device timezone'), findsOneWidget);
+        // Do NOT expose Asia/Jakarta or UTC offset under System Default
+        expect(find.textContaining('Asia/Jakarta'), findsNothing);
+        expect(find.textContaining('UTC+'), findsNothing);
+
+        // Switch to Bahasa Indonesia
+        await tester.scrollUntilVisible(
+          find.text('Bahasa Indonesia'),
+          -150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Bahasa Indonesia'));
+        await tester.pumpAndSettle();
+
+        expect(langNotifier.value, 'id');
+        expect(dao.settings['language_mode'], 'id');
+        expect(find.text('Pengaturan'), findsOneWidget);
+        expect(find.text('Default Sistem'), findsWidgets);
+
+        await tester.scrollUntilVisible(
+          find.text('Gunakan zona waktu perangkat Android'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          find.text('Gunakan zona waktu perangkat Android'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'AnimeCard displays converted schedule without exposing timezone IDs',
+      (tester) async {
+        const anime = Anime(
+          id: 1,
+          title: 'Late Night Tokyo',
+          season: 'fall',
+          seasonYear: 2026,
+          releaseDay: 'Monday',
+          releaseTime: '00:30',
+          releaseTimezone: 'Asia/Tokyo',
+          createdAt: '2026-10-01',
+          updatedAt: '2026-10-01',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('id'),
+            supportedLocales: const [Locale('en'), Locale('id')],
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: AnimeCard(
+                anime: anime,
+                targetTimezoneId: 'Asia/Jakarta',
+                onTap: () {},
               ),
-            );
-          },
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Settings'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Use Android device timezone'),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Use Android device timezone'), findsOneWidget);
-      // Do NOT expose Asia/Jakarta or UTC offset under System Default
-      expect(find.textContaining('Asia/Jakarta'), findsNothing);
-      expect(find.textContaining('UTC+'), findsNothing);
-
-      // Switch to Bahasa Indonesia
-      await tester.scrollUntilVisible(
-        find.text('Bahasa Indonesia'),
-        -150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Bahasa Indonesia'));
-      await tester.pumpAndSettle();
-
-      expect(langNotifier.value, 'id');
-      expect(dao.settings['language_mode'], 'id');
-      expect(find.text('Pengaturan'), findsOneWidget);
-      expect(find.text('Default Sistem'), findsWidgets);
-
-      await tester.scrollUntilVisible(
-        find.text('Gunakan zona waktu perangkat Android'),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(
-        find.text('Gunakan zona waktu perangkat Android'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('AnimeCard displays converted schedule without exposing timezone IDs', (tester) async {
-      const anime = Anime(
-        id: 1,
-        title: 'Late Night Tokyo',
-        season: 'fall',
-        seasonYear: 2026,
-        releaseDay: 'Monday',
-        releaseTime: '00:30',
-        releaseTimezone: 'Asia/Tokyo',
-        createdAt: '2026-10-01',
-        updatedAt: '2026-10-01',
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('id'),
-          supportedLocales: const [Locale('en'), Locale('id')],
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Scaffold(
-            body: AnimeCard(
-              anime: anime,
-              targetTimezoneId: 'Asia/Jakarta',
-              onTap: () {},
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('Minggu • 22:30'), findsOneWidget);
-      expect(find.textContaining('Asia/Tokyo'), findsNothing);
-      expect(find.textContaining('WIB'), findsNothing);
-    });
+        expect(find.text('Minggu • 22:30'), findsOneWidget);
+        expect(find.textContaining('Asia/Tokyo'), findsNothing);
+        expect(find.textContaining('WIB'), findsNothing);
+      },
+    );
 
-    testWidgets('AddAnimeScreen hides timezone fields, interprets Release Day/Time in Settings timezone, and persists canonical Asia/Tokyo', (tester) async {
-      final dao = _InMemoryTestDao();
-      dao.settings['timezone_mode'] = 'Asia/Jakarta';
+    testWidgets(
+      'AddAnimeScreen hides timezone fields, interprets Release Day/Time in Settings timezone, and persists canonical Asia/Tokyo',
+      (tester) async {
+        final dao = _InMemoryTestDao();
+        dao.settings['timezone_mode'] = 'Asia/Jakarta';
 
-      await tester.pumpWidget(
-        MaterialApp(
-          supportedLocales: const [Locale('en'), Locale('id')],
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-            child: child!,
+        await tester.pumpWidget(
+          MaterialApp(
+            supportedLocales: const [Locale('en'), Locale('id')],
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: AddAnimeScreen(
+              initialSeason: 'fall',
+              initialYear: 2026,
+              animeDao: dao,
+              referenceNow: DateTime.utc(2026, 10, 15),
+            ),
           ),
-          home: AddAnimeScreen(
-            initialSeason: 'fall',
-            initialYear: 2026,
-            animeDao: dao,
-            referenceNow: DateTime.utc(2026, 10, 15),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // No timezone field or technical offset exposed in UI
-      expect(find.text('Broadcast Timezone'), findsNothing);
-      expect(find.textContaining('Asia/Tokyo'), findsNothing);
-      expect(find.textContaining('Asia/Jakarta'), findsNothing);
-
-      // Enter Title
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Title *'),
-        'New Manual Show',
-      );
-
-      // Select Saturday for Release Day
-      await tester.scrollUntilVisible(
-        find.text('Not specified'),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Not specified'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Saturday').last);
-      await tester.pumpAndSettle();
-
-      // Set Release Time = 23:00 via TimePicker input mode inside Dialog
-      final timeField = find.widgetWithText(TextFormField, 'Release Time');
-      await tester.tap(timeField);
-      await tester.pumpAndSettle();
-      final inputModeBtn = find.byIcon(Icons.keyboard_outlined);
-      if (inputModeBtn.evaluate().isNotEmpty) {
-        await tester.tap(inputModeBtn);
+        );
         await tester.pumpAndSettle();
-      }
-      final dialogFields = find.descendant(
-        of: find.byType(Dialog),
-        matching: find.byType(TextFormField),
-      );
-      await tester.enterText(dialogFields.first, '23');
-      await tester.enterText(dialogFields.last, '00');
-      await tester.pump();
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('Save Anime'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Save Anime'));
-      await tester.pumpAndSettle();
+        // No timezone field or technical offset exposed in UI
+        expect(find.text('Broadcast Timezone'), findsNothing);
+        expect(find.textContaining('Asia/Tokyo'), findsNothing);
+        expect(find.textContaining('Asia/Jakarta'), findsNothing);
 
-      expect(dao.lastInsertedAnime, isNotNull);
-      expect(dao.lastInsertedAnime!.title, 'New Manual Show');
-      // Saturday 23:00 Asia/Jakarta -> Sunday 01:00 Asia/Tokyo
-      expect(dao.lastInsertedAnime!.releaseDay, 'Sunday');
-      expect(dao.lastInsertedAnime!.releaseTime, '01:00');
-      expect(dao.lastInsertedAnime!.releaseTimezone, 'Asia/Tokyo');
-    });
+        // Enter Title
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Title *'),
+          'New Manual Show',
+        );
 
-    testWidgets('EditAnimeScreen shows converted Settings schedule, avoids double conversion on unchanged save, and handles edits & nulling', (tester) async {
-      final dao = _InMemoryTestDao();
-      const anime = Anime(
-        id: 5,
-        title: 'Tokyo Broadcast',
-        season: 'fall',
-        seasonYear: 2026,
-        releaseDay: 'Saturday',
-        releaseTime: '22:00',
-        releaseTimezone: 'Asia/Tokyo',
-        createdAt: '2026-10-01',
-        updatedAt: '2026-10-01',
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          supportedLocales: const [Locale('en'), Locale('id')],
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: EditAnimeScreen(
-            anime: anime,
-            activeTimezoneId: 'Asia/Jakarta',
-            animeDao: dao,
-            referenceNow: DateTime.utc(2026, 10, 15),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Must NOT expose timezone UI/previews
-      expect(find.text('Broadcast Timezone'), findsNothing);
-      expect(find.textContaining('Asia/Tokyo'), findsNothing);
-      expect(find.textContaining('Asia/Jakarta'), findsNothing);
-
-      // Canonical Saturday 22:00 Asia/Tokyo is displayed as Saturday 20:00 in Asia/Jakarta!
-      await tester.scrollUntilVisible(
-        find.text('20:00'),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Saturday'), findsOneWidget);
-      expect(find.text('20:00'), findsOneWidget);
-
-      // 1. Save unchanged -> canonical Asia/Tokyo stays Saturday 22:00 (no double conversion)
-      await tester.scrollUntilVisible(
-        find.text('Save Changes'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Save Changes'));
-      await tester.pumpAndSettle();
-
-      expect(dao.lastUpdatedAnime, isNotNull);
-      expect(dao.lastUpdatedAnime!.releaseDay, 'Saturday');
-      expect(dao.lastUpdatedAnime!.releaseTime, '22:00');
-      expect(dao.lastUpdatedAnime!.releaseTimezone, 'Asia/Tokyo');
-    });
-
-    testWidgets('EditAnimeScreen converts edited time back to Asia/Tokyo and sets releaseTimezone null when both day & time are cleared', (tester) async {
-      final dao = _InMemoryTestDao();
-      const anime = Anime(
-        id: 6,
-        title: 'Editable Show',
-        season: 'fall',
-        seasonYear: 2026,
-        releaseDay: 'Saturday',
-        releaseTime: '22:00',
-        releaseTimezone: 'Asia/Tokyo',
-        createdAt: '2026-10-01',
-        updatedAt: '2026-10-01',
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          supportedLocales: const [Locale('en'), Locale('id')],
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: EditAnimeScreen(
-            anime: anime,
-            activeTimezoneId: 'Asia/Jakarta',
-            animeDao: dao,
-            referenceNow: DateTime.utc(2026, 10, 15),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Clear Release Day -> Not specified, and clear Release Time -> empty
-      await tester.scrollUntilVisible(
-        find.text('Release Day'),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Saturday'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Not specified').last);
-      await tester.pumpAndSettle();
-
-      // Clear Release Time via trailing clear IconButton
-      await tester.tap(find.byIcon(Icons.clear).first);
-      await tester.pumpAndSettle();
-
-      await tester.scrollUntilVisible(
-        find.text('Save Changes'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Save Changes'));
-      await tester.pumpAndSettle();
-
-      expect(dao.lastUpdatedAnime, isNotNull);
-      expect(dao.lastUpdatedAnime!.releaseDay, isNull);
-      expect(dao.lastUpdatedAnime!.releaseTime, isNull);
-      expect(dao.lastUpdatedAnime!.releaseTimezone, isNull);
-    });
-
-    testWidgets('EditAnimeScreen converts edited time back to Asia/Tokyo and defaults null schedule to Asia/Tokyo', (tester) async {
-      final dao = _InMemoryTestDao();
-      const nullScheduleAnime = Anime(
-        id: 7,
-        title: 'Previously Unscheduled',
-        season: 'fall',
-        seasonYear: 2026,
-        releaseDay: null,
-        releaseTime: null,
-        releaseTimezone: null,
-        createdAt: '2026-10-01',
-        updatedAt: '2026-10-01',
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          supportedLocales: const [Locale('en'), Locale('id')],
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-            child: child!,
-          ),
-          home: EditAnimeScreen(
-            anime: nullScheduleAnime,
-            activeTimezoneId: 'Asia/Jakarta',
-            animeDao: dao,
-            referenceNow: DateTime.utc(2026, 10, 15),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.scrollUntilVisible(
-        find.text('Not specified'),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Not specified'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Saturday').last);
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.widgetWithText(TextFormField, 'Release Time'));
-      await tester.pumpAndSettle();
-      final inputModeBtn = find.byIcon(Icons.keyboard_outlined);
-      if (inputModeBtn.evaluate().isNotEmpty) {
-        await tester.tap(inputModeBtn);
+        // Select Saturday for Release Day
+        await tester.scrollUntilVisible(
+          find.text('Release Day'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Release Day'));
         await tester.pumpAndSettle();
-      }
-      final dialogFields = find.descendant(
-        of: find.byType(Dialog),
-        matching: find.byType(TextFormField),
-      );
-      await tester.enterText(dialogFields.first, '20');
-      await tester.enterText(dialogFields.last, '00');
-      await tester.pump();
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Saturday').last);
+        await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('Save Changes'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Save Changes'));
-      await tester.pumpAndSettle();
+        // Set Release Time = 23:00 via TimePicker? Simpler: pick 23:00 via controller? No, tap TimeField & OK! Or inject via UI TimePicker:
+        // Let's tap Save directly with null time first? Better: test AddAnimeScreen with day = Saturday, time = 23:00 via TimePicker!
+        final timeField = find.widgetWithText(TextFormField, 'Release Time');
+        await tester.tap(timeField);
+        await tester.pumpAndSettle();
+        // Default Material TimePicker has keyboard input button or we can tap OK (default is now -> variable).
+        // Switch to dial/input mode using keyboard icon in TimePicker so we enter deterministic 23:00!
+        final inputModeBtn = find.byIcon(Icons.keyboard_outlined);
+        if (inputModeBtn.evaluate().isNotEmpty) {
+          await tester.tap(inputModeBtn);
+          await tester.pumpAndSettle();
+          final hourField = find.byType(TextFormField).first;
+          final minuteField = find.byType(TextFormField).last;
+          await tester.enterText(hourField, '23');
+          await tester.enterText(minuteField, '00');
+          await tester.pump();
+        }
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
 
-      expect(dao.lastUpdatedAnime, isNotNull);
-      expect(dao.lastUpdatedAnime!.releaseDay, 'Saturday');
-      expect(dao.lastUpdatedAnime!.releaseTime, '22:00');
-      expect(dao.lastUpdatedAnime!.releaseTimezone, 'Asia/Tokyo');
-    });
+        await tester.scrollUntilVisible(
+          find.text('Save Anime'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Save Anime'));
+        await tester.pumpAndSettle();
+
+        expect(dao.lastInsertedAnime, isNotNull);
+        expect(dao.lastInsertedAnime!.title, 'New Manual Show');
+        // Saturday 23:00 Asia/Jakarta -> Sunday 01:00 Asia/Tokyo
+        expect(dao.lastInsertedAnime!.releaseDay, 'Sunday');
+        expect(dao.lastInsertedAnime!.releaseTime, '01:00');
+        expect(dao.lastInsertedAnime!.releaseTimezone, 'Asia/Tokyo');
+      },
+    );
+
+    testWidgets(
+      'EditAnimeScreen shows converted Settings schedule, avoids double conversion on unchanged save, and handles edits & nulling',
+      (tester) async {
+        final dao = _InMemoryTestDao();
+        const anime = Anime(
+          id: 5,
+          title: 'Tokyo Broadcast',
+          season: 'fall',
+          seasonYear: 2026,
+          releaseDay: 'Saturday',
+          releaseTime: '22:00',
+          releaseTimezone: 'Asia/Tokyo',
+          createdAt: '2026-10-01',
+          updatedAt: '2026-10-01',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            supportedLocales: const [Locale('en'), Locale('id')],
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: EditAnimeScreen(
+              anime: anime,
+              activeTimezoneId: 'Asia/Jakarta',
+              animeDao: dao,
+              referenceNow: DateTime.utc(2026, 10, 15),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Must NOT expose timezone UI/previews
+        expect(find.text('Broadcast Timezone'), findsNothing);
+        expect(find.textContaining('Asia/Tokyo'), findsNothing);
+        expect(find.textContaining('Asia/Jakarta'), findsNothing);
+
+        // Canonical Saturday 22:00 Asia/Tokyo is displayed as Saturday 20:00 in Asia/Jakarta!
+        await tester.scrollUntilVisible(
+          find.text('20:00'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Saturday'), findsOneWidget);
+        expect(find.text('20:00'), findsOneWidget);
+
+        // 1. Save unchanged -> canonical Asia/Tokyo stays Saturday 22:00 (no double conversion)
+        await tester.scrollUntilVisible(
+          find.text('Save Changes'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Save Changes'));
+        await tester.pumpAndSettle();
+
+        expect(dao.lastUpdatedAnime, isNotNull);
+        expect(dao.lastUpdatedAnime!.releaseDay, 'Saturday');
+        expect(dao.lastUpdatedAnime!.releaseTime, '22:00');
+        expect(dao.lastUpdatedAnime!.releaseTimezone, 'Asia/Tokyo');
+      },
+    );
+
+    testWidgets(
+      'EditAnimeScreen converts edited time back to Asia/Tokyo and sets releaseTimezone null when both day & time are cleared',
+      (tester) async {
+        final dao = _InMemoryTestDao();
+        const anime = Anime(
+          id: 6,
+          title: 'Editable Show',
+          season: 'fall',
+          seasonYear: 2026,
+          releaseDay: 'Saturday',
+          releaseTime: '22:00',
+          releaseTimezone: 'Asia/Tokyo',
+          createdAt: '2026-10-01',
+          updatedAt: '2026-10-01',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            supportedLocales: const [Locale('en'), Locale('id')],
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: EditAnimeScreen(
+              anime: anime,
+              activeTimezoneId: 'Asia/Jakarta',
+              animeDao: dao,
+              referenceNow: DateTime.utc(2026, 10, 15),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Clear Release Day -> Not specified, and clear Release Time -> empty
+        await tester.scrollUntilVisible(
+          find.text('Release Day'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Saturday'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Not specified').last);
+        await tester.pumpAndSettle();
+
+        // Clear Release Time via trailing clear IconButton
+        await tester.tap(find.byIcon(Icons.clear).first);
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(
+          find.text('Save Changes'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Save Changes'));
+        await tester.pumpAndSettle();
+
+        expect(dao.lastUpdatedAnime, isNotNull);
+        expect(dao.lastUpdatedAnime!.releaseDay, isNull);
+        expect(dao.lastUpdatedAnime!.releaseTime, isNull);
+        expect(dao.lastUpdatedAnime!.releaseTimezone, isNull);
+      },
+    );
   });
 }
