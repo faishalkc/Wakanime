@@ -191,6 +191,16 @@
   "removedFromWatchlist": "Removed from Watchlist",
   "tvSeriesLabel": "TV Series",
   "platformsTitle": "Platforms",
+  "editPlatformsAction": "Edit Platforms",
+  "editPlatformsTitle": "Edit Platforms",
+  "savePlatformsAction": "Save Platforms",
+  "platformsUpdatedSuccess": "Platforms updated!",
+  "failedToUpdatePlatforms": "Failed to update platforms: {error}",
+  "@failedToUpdatePlatforms": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
   "noPlatformsAdded": "No platforms added",
   "openPlatformTooltip": "Open {platform}",
   "@openPlatformTooltip": {

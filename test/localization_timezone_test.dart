@@ -466,6 +466,10 @@ void main() {
           MaterialApp(
             supportedLocales: const [Locale('en'), Locale('id')],
             localizationsDelegates: AppLocalizations.localizationsDelegates,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+              child: child!,
+            ),
             home: AddAnimeScreen(
               initialSeason: 'fall',
               initialYear: 2026,
@@ -476,10 +480,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // No timezone field or technical offset exposed in UI
+        // No timezone, platform streaming, or watchlist controls exposed on Add Anime
         expect(find.text('Broadcast Timezone'), findsNothing);
         expect(find.textContaining('Asia/Tokyo'), findsNothing);
         expect(find.textContaining('Asia/Jakarta'), findsNothing);
+        expect(find.text('Streaming Platforms'), findsNothing);
+        expect(find.text('Add Platform'), findsNothing);
+        expect(find.text('Watchlist'), findsNothing);
+        expect(find.text('Status'), findsNothing);
 
         // Enter Title
         await tester.enterText(
@@ -489,30 +497,29 @@ void main() {
 
         // Select Saturday for Release Day
         await tester.scrollUntilVisible(
-          find.text('Release Day'),
+          find.text('Not specified'),
           150,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.tap(find.text('Release Day'));
+        await tester.tap(find.text('Not specified'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Saturday').last);
         await tester.pumpAndSettle();
 
-        // Set Release Time = 23:00 via TimePicker? Simpler: pick 23:00 via controller? No, tap TimeField & OK! Or inject via UI TimePicker:
-        // Let's tap Save directly with null time first? Better: test AddAnimeScreen with day = Saturday, time = 23:00 via TimePicker!
+        // Set Release Time = 23:00 via TimePicker
         final timeField = find.widgetWithText(TextFormField, 'Release Time');
         await tester.tap(timeField);
         await tester.pumpAndSettle();
-        // Default Material TimePicker has keyboard input button or we can tap OK (default is now -> variable).
-        // Switch to dial/input mode using keyboard icon in TimePicker so we enter deterministic 23:00!
         final inputModeBtn = find.byIcon(Icons.keyboard_outlined);
         if (inputModeBtn.evaluate().isNotEmpty) {
           await tester.tap(inputModeBtn);
           await tester.pumpAndSettle();
-          final hourField = find.byType(TextFormField).first;
-          final minuteField = find.byType(TextFormField).last;
-          await tester.enterText(hourField, '23');
-          await tester.enterText(minuteField, '00');
+          final dialogFields = find.descendant(
+            of: find.byType(Dialog),
+            matching: find.byType(TextFormField),
+          );
+          await tester.enterText(dialogFields.first, '23');
+          await tester.enterText(dialogFields.last, '00');
           await tester.pump();
         }
         await tester.tap(find.text('OK'));
@@ -547,6 +554,10 @@ void main() {
           releaseDay: 'Saturday',
           releaseTime: '22:00',
           releaseTimezone: 'Asia/Tokyo',
+          platformUrls: [
+            PlatformLink(platform: 'Netflix', url: 'https://netflix.example/1'),
+            PlatformLink(platform: 'Crunchyroll', url: ''),
+          ],
           createdAt: '2026-10-01',
           updatedAt: '2026-10-01',
         );
@@ -565,8 +576,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Must NOT expose timezone UI/previews
+        // Must match Add Anime layout without old segmented headers, timezone UI, platforms, or watchlist controls
+        expect(find.text('Basic Information'), findsNothing);
+        expect(find.text('Broadcast'), findsNothing);
         expect(find.text('Broadcast Timezone'), findsNothing);
+        expect(find.text('Streaming Platforms'), findsNothing);
+        expect(find.text('Add Platform'), findsNothing);
+        expect(find.text('Watchlist'), findsNothing);
+        expect(find.text('Not in Watchlist'), findsNothing);
         expect(find.textContaining('Asia/Tokyo'), findsNothing);
         expect(find.textContaining('Asia/Jakarta'), findsNothing);
 
@@ -579,7 +596,7 @@ void main() {
         expect(find.text('Saturday'), findsOneWidget);
         expect(find.text('20:00'), findsOneWidget);
 
-        // 1. Save unchanged -> canonical Asia/Tokyo stays Saturday 22:00 (no double conversion)
+        // 1. Save unchanged -> canonical Asia/Tokyo stays Saturday 22:00 AND existing platforms remain intact
         await tester.scrollUntilVisible(
           find.text('Save Changes'),
           200,
@@ -592,6 +609,10 @@ void main() {
         expect(dao.lastUpdatedAnime!.releaseDay, 'Saturday');
         expect(dao.lastUpdatedAnime!.releaseTime, '22:00');
         expect(dao.lastUpdatedAnime!.releaseTimezone, 'Asia/Tokyo');
+        expect(
+          dao.lastUpdatedAnime!.platformUrls.map((e) => e.platform).toList(),
+          ['Netflix', 'Crunchyroll'],
+        );
       },
     );
 

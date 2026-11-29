@@ -318,6 +318,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get platformsTitle => 'Platforms';
 
   @override
+  String get editPlatformsAction => 'Edit Platforms';
+
+  @override
+  String get editPlatformsTitle => 'Edit Platforms';
+
+  @override
+  String get savePlatformsAction => 'Save Platforms';
+
+  @override
+  String get platformsUpdatedSuccess => 'Platforms updated!';
+
+  @override
+  String failedToUpdatePlatforms(String error) {
+    return 'Failed to update platforms: $error';
+  }
+
+  @override
   String get noPlatformsAdded => 'No platforms added';
 
   @override

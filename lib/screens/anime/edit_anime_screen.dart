@@ -3,10 +3,8 @@ import 'package:flutter/material.dart';
 import '../../database/anime_dao.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/anime.dart';
-import '../../models/watchlist.dart';
 import '../../services/image_service.dart';
 import '../../services/timezone_service.dart';
-import '../../widgets/platform_urls_editor.dart';
 
 class EditAnimeScreen extends StatefulWidget {
   final Anime anime;
@@ -33,15 +31,12 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _yearController;
   late final TextEditingController _timeController;
-  late final List<PlatformEntryControllers> _platformEntries;
 
   late String _selectedSeason;
   String? _selectedDay;
   String? _initialDisplayedDay;
   String? _initialDisplayedTime;
   String? _activeUserTimezoneId;
-  String? _selectedWatchlistStatus;
-  bool _watchlistLoaded = false;
 
   // Image management state
   String? _currentImagePath; // from DB
@@ -57,15 +52,6 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     _yearController = TextEditingController(text: anime.seasonYear.toString());
     _timeController = TextEditingController();
 
-    _platformEntries = anime.platformUrls
-        .map(
-          (link) => PlatformEntryControllers(
-            platform: link.platform,
-            url: link.url,
-          ),
-        )
-        .toList();
-
     _selectedSeason = anime.season.toLowerCase();
     if (!Anime.validSeasons.contains(_selectedSeason)) {
       _selectedSeason = 'fall';
@@ -75,9 +61,9 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
 
     final providedTz = widget.activeTimezoneId?.trim();
     if (providedTz != null && providedTz.isNotEmpty) {
-      _activeUserTimezoneId = TimezoneService.instance.effectiveTimezoneId(providedTz);
+      _activeUserTimezoneId =
+          TimezoneService.instance.effectiveTimezoneId(providedTz);
       _applyConvertedSchedule(_activeUserTimezoneId!);
-      _loadWatchlistStatus();
     } else {
       _isLoading = true;
       _loadInitialState();
@@ -97,7 +83,8 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     final displayTime = converted?.time ?? anime.releaseTime ?? '';
     _timeController.text = displayTime;
     _initialDisplayedDay = _selectedDay;
-    _initialDisplayedTime = displayTime.trim().isEmpty ? null : displayTime.trim();
+    _initialDisplayedTime =
+        displayTime.trim().isEmpty ? null : displayTime.trim();
   }
 
   Future<void> _loadInitialState() async {
@@ -109,37 +96,11 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     }
     final resolvedTz = TimezoneService.instance.effectiveTimezoneId(mode);
 
-    final animeId = widget.anime.id;
-    Watchlist? watchlist;
-    if (animeId != null) {
-      watchlist = await _animeDao.getWatchlistByAnimeId(animeId);
-    }
-
     if (mounted) {
       setState(() {
         _activeUserTimezoneId = resolvedTz;
         _applyConvertedSchedule(resolvedTz);
-        _selectedWatchlistStatus = watchlist?.status;
-        _watchlistLoaded = true;
         _isLoading = false;
-      });
-    }
-  }
-
-  Future<void> _loadWatchlistStatus() async {
-    final animeId = widget.anime.id;
-    if (animeId == null) {
-      if (mounted) {
-        setState(() => _watchlistLoaded = true);
-      }
-      return;
-    }
-
-    final watchlist = await _animeDao.getWatchlistByAnimeId(animeId);
-    if (mounted) {
-      setState(() {
-        _selectedWatchlistStatus = watchlist?.status;
-        _watchlistLoaded = true;
       });
     }
   }
@@ -149,9 +110,6 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     _titleController.dispose();
     _yearController.dispose();
     _timeController.dispose();
-    for (final entry in _platformEntries) {
-      entry.dispose();
-    }
     super.dispose();
   }
 
@@ -169,19 +127,6 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     setState(() {
       _newPickedImagePath = null;
       _imageRemoved = true;
-    });
-  }
-
-  void _addPlatformEntry() {
-    setState(() {
-      _platformEntries.add(PlatformEntryControllers());
-    });
-  }
-
-  void _removePlatformEntry(int index) {
-    setState(() {
-      final removed = _platformEntries.removeAt(index);
-      removed.dispose();
     });
   }
 
@@ -225,7 +170,6 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
         );
       }
 
-      final platformUrls = PlatformUrlsEditor.toPlatformLinks(_platformEntries);
       final normalizedInputTime = _timeController.text.trim().isEmpty
           ? null
           : _timeController.text.trim();
@@ -262,6 +206,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
         canonicalTimezone = normalized.releaseTimezone;
       }
 
+      // Preserve existing platformUrls untouched; platforms and watchlist are managed in AnimeDetailScreen.
       final updatedAnime = widget.anime.copyWith(
         title: _titleController.text.trim(),
         imagePath: finalImagePath,
@@ -274,22 +219,10 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
         clearReleaseTime: canonicalTime == null,
         releaseTimezone: canonicalTimezone,
         clearReleaseTimezone: canonicalTimezone == null,
-        platformUrls: platformUrls,
         updatedAt: DateTime.now().toIso8601String(),
       );
 
       await _animeDao.updateAnime(updatedAnime);
-
-      if (_watchlistLoaded) {
-        if (_selectedWatchlistStatus == null) {
-          await _animeDao.removeFromWatchlist(animeId);
-        } else {
-          await _animeDao.setWatchlistStatus(
-            animeId,
-            _selectedWatchlistStatus!,
-          );
-        }
-      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -347,18 +280,6 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     }
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -387,10 +308,10 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
         children: [
           Icon(
             Icons.image_outlined,
-            size: 40,
+            size: 44,
             color: theme.colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             l10n.noPoster,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -412,8 +333,50 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Basic Information
-                  _buildSectionHeader(context, l10n.basicInformationSection),
+                  // Image Picker Section (aligned with Add Anime)
+                  Center(
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 130,
+                          height: 180,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: theme.colorScheme.outlineVariant,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: imagePreviewWidget,
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            FilledButton.tonalIcon(
+                              onPressed: _pickImage,
+                              icon: const Icon(Icons.photo_library, size: 18),
+                              label: Text(
+                                hasImage ? l10n.changeImage : l10n.selectImage,
+                              ),
+                            ),
+                            if (hasImage) ...[
+                              const SizedBox(width: 8),
+                              IconButton(
+                                onPressed: _removeImage,
+                                icon: const Icon(Icons.delete_outline),
+                                tooltip: l10n.removeImageTooltip,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Title
                   TextFormField(
                     controller: _titleController,
                     decoration: InputDecoration(
@@ -429,7 +392,9 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
+
+                  // Season and Year in a row
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -484,10 +449,9 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
 
-                  // Broadcast
-                  _buildSectionHeader(context, l10n.broadcastSection),
+                  // Release Day Dropdown
                   DropdownButtonFormField<String?>(
                     initialValue: _selectedDay,
                     decoration: InputDecoration(
@@ -513,7 +477,9 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                       });
                     },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
+
+                  // Release Time
                   TextFormField(
                     controller: _timeController,
                     readOnly: true,
@@ -537,92 +503,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Streaming Platforms
-                  _buildSectionHeader(context, l10n.streamingPlatformsSection),
-                  PlatformUrlsEditor(
-                    entries: _platformEntries,
-                    onAddEntry: _addPlatformEntry,
-                    onRemoveEntry: _removePlatformEntry,
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Watchlist
-                  _buildSectionHeader(context, l10n.watchlistSection),
-                  if (!_watchlistLoaded)
-                    const LinearProgressIndicator()
-                  else
-                    DropdownButtonFormField<String?>(
-                      initialValue: _selectedWatchlistStatus,
-                      decoration: InputDecoration(
-                        labelText: l10n.statusLabel,
-                        prefixIcon: const Icon(Icons.playlist_add_check),
-                        border: const OutlineInputBorder(),
-                      ),
-                      items: [
-                        DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text(l10n.notInWatchlist),
-                        ),
-                        ...Watchlist.validStatuses.map((status) {
-                          return DropdownMenuItem<String?>(
-                            value: status,
-                            child: Text(Watchlist.statusLabel(status)),
-                          );
-                        }),
-                      ],
-                      onChanged: (val) {
-                        setState(() {
-                          _selectedWatchlistStatus = val;
-                        });
-                      },
-                    ),
-                  const SizedBox(height: 24),
-
-                  // Cover
-                  _buildSectionHeader(context, l10n.coverSection),
-                  Row(
-                    children: [
-                      Container(
-                        width: 96,
-                        height: 136,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: imagePreviewWidget,
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            FilledButton.tonalIcon(
-                              onPressed: _pickImage,
-                              icon: const Icon(Icons.photo_library, size: 18),
-                              label: Text(
-                                hasImage ? l10n.changeImage : l10n.selectImage,
-                              ),
-                            ),
-                            if (hasImage) ...[
-                              const SizedBox(height: 8),
-                              OutlinedButton.icon(
-                                onPressed: _removeImage,
-                                icon: const Icon(Icons.delete_outline, size: 18),
-                                label: Text(l10n.removeImageAction),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 28),
-
-                  // Actions
+                  // Save Changes
                   FilledButton(
                     onPressed: _updateAnime,
                     style: FilledButton.styleFrom(
@@ -634,6 +515,8 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
+
+                  // Delete Anime
                   OutlinedButton.icon(
                     onPressed: _confirmDelete,
                     style: OutlinedButton.styleFrom(

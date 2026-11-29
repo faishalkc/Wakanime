@@ -625,6 +625,36 @@ abstract class AppLocalizations {
   /// **'Platforms'**
   String get platformsTitle;
 
+  /// No description provided for @editPlatformsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Platforms'**
+  String get editPlatformsAction;
+
+  /// No description provided for @editPlatformsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Platforms'**
+  String get editPlatformsTitle;
+
+  /// No description provided for @savePlatformsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Platforms'**
+  String get savePlatformsAction;
+
+  /// No description provided for @platformsUpdatedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Platforms updated!'**
+  String get platformsUpdatedSuccess;
+
+  /// No description provided for @failedToUpdatePlatforms.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to update platforms: {error}'**
+  String failedToUpdatePlatforms(String error);
+
   /// No description provided for @noPlatformsAdded.
   ///
   /// In en, this message translates to:

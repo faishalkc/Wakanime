@@ -319,6 +319,23 @@ class AppLocalizationsId extends AppLocalizations {
   String get platformsTitle => 'Platform';
 
   @override
+  String get editPlatformsAction => 'Edit Platform';
+
+  @override
+  String get editPlatformsTitle => 'Edit Platform';
+
+  @override
+  String get savePlatformsAction => 'Simpan Platform';
+
+  @override
+  String get platformsUpdatedSuccess => 'Platform berhasil diperbarui!';
+
+  @override
+  String failedToUpdatePlatforms(String error) {
+    return 'Gagal memperbarui platform: $error';
+  }
+
+  @override
   String get noPlatformsAdded => 'Belum ada platform';
 
   @override

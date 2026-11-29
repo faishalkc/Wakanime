@@ -5,7 +5,6 @@ import '../../l10n/app_localizations.dart';
 import '../../models/anime.dart';
 import '../../services/image_service.dart';
 import '../../services/timezone_service.dart';
-import '../../widgets/platform_urls_editor.dart';
 
 class AddAnimeScreen extends StatefulWidget {
   final String? initialSeason;
@@ -34,7 +33,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _yearController;
   late final TextEditingController _timeController;
-  final List<PlatformEntryControllers> _platformEntries = [];
 
   late String _selectedSeason;
   String? _selectedDay;
@@ -61,9 +59,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
     _titleController.dispose();
     _yearController.dispose();
     _timeController.dispose();
-    for (final entry in _platformEntries) {
-      entry.dispose();
-    }
     super.dispose();
   }
 
@@ -79,19 +74,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
   void _removePickedImage() {
     setState(() {
       _pickedImagePath = null;
-    });
-  }
-
-  void _addPlatformEntry() {
-    setState(() {
-      _platformEntries.add(PlatformEntryControllers());
-    });
-  }
-
-  void _removePlatformEntry(int index) {
-    setState(() {
-      final removed = _platformEntries.removeAt(index);
-      removed.dispose();
     });
   }
 
@@ -122,7 +104,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
 
     try {
       final now = DateTime.now().toIso8601String();
-      final platformUrls = PlatformUrlsEditor.toPlatformLinks(_platformEntries);
 
       String? tzSetting = widget.defaultTimezoneId;
       if (tzSetting == null || tzSetting.trim().isEmpty) {
@@ -147,7 +128,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
         releaseDay: canonical.releaseDay,
         releaseTime: canonical.releaseTime,
         releaseTimezone: canonical.releaseTimezone,
-        platformUrls: platformUrls,
         createdAt: now,
         updatedAt: now,
       );
@@ -394,21 +374,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
                           : null,
                       border: const OutlineInputBorder(),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Streaming Platforms
-                  Text(
-                    l10n.streamingPlatformsSection,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  PlatformUrlsEditor(
-                    entries: _platformEntries,
-                    onAddEntry: _addPlatformEntry,
-                    onRemoveEntry: _removePlatformEntry,
                   ),
                   const SizedBox(height: 24),
 

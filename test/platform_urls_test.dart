@@ -8,7 +8,8 @@ import 'package:wakanime/screens/anime/anime_detail_screen.dart';
 import 'package:wakanime/widgets/platform_urls_editor.dart';
 
 class _FakeAnimeDao extends AnimeDao {
-  final Anime? anime;
+  Anime? anime;
+  Watchlist? watchlist;
 
   _FakeAnimeDao({this.anime});
 
@@ -16,7 +17,31 @@ class _FakeAnimeDao extends AnimeDao {
   Future<Anime?> getAnimeById(int id) async => anime;
 
   @override
-  Future<Watchlist?> getWatchlistByAnimeId(int animeId) async => null;
+  Future<int> updateAnime(Anime updated) async {
+    anime = updated;
+    return 1;
+  }
+
+  @override
+  Future<Watchlist?> getWatchlistByAnimeId(int animeId) async => watchlist;
+
+  @override
+  Future<int> setWatchlistStatus(int animeId, String status) async {
+    watchlist = Watchlist(
+      id: 1,
+      animeId: animeId,
+      status: status,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    );
+    return 1;
+  }
+
+  @override
+  Future<int> removeFromWatchlist(int animeId) async {
+    watchlist = null;
+    return 1;
+  }
 }
 
 void main() {
@@ -245,6 +270,170 @@ void main() {
       expect(find.text('Minggu · 22:30'), findsOneWidget);
       expect(find.textContaining('Asia/Tokyo'), findsNothing);
       expect(find.textContaining('Asia/Jakarta'), findsNothing);
+    });
+
+    testWidgets(
+        'End-to-end scenario: Detail manages Watchlist + Platforms cleanly and Edit Anime preserves both when updating release time',
+        (tester) async {
+      final dao = _FakeAnimeDao(
+        anime: const Anime(
+          id: 42,
+          title: 'Example Anime',
+          season: 'fall',
+          seasonYear: 2026,
+          releaseDay: 'Saturday',
+          releaseTime: '22:00',
+          releaseTimezone: 'Asia/Tokyo',
+          createdAt: '2026-10-01',
+          updatedAt: '2026-10-01',
+        ),
+      );
+
+      // Step 1-3: Open Detail, set Watchlist -> Watching, add Netflix + Crunchyroll via Edit Platforms
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+            child: child!,
+          ),
+          home: AnimeDetailScreen(
+            animeId: 42,
+            animeDao: dao,
+            activeTimezoneId: 'Asia/Jakarta',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Add to Watchlist -> Watching
+      await tester.tap(find.text('Add to Watchlist'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Watching'));
+      await tester.pumpAndSettle();
+      expect(dao.watchlist?.status, Watchlist.statusWatching);
+      expect(find.text('Watching'), findsOneWidget);
+
+      // Edit Platforms beside "Platforms" title
+      expect(find.text('Edit Platforms'), findsOneWidget);
+      await tester.tap(find.text('Edit Platforms'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Add Platform'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Platform Name').first,
+        'Netflix',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Direct Watch URL').first,
+        'https://netflix.example/42',
+      );
+
+      await tester.tap(find.text('Add Platform'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Platform Name').last,
+        'Crunchyroll',
+      );
+
+      await tester.tap(find.text('Save Platforms'));
+      await tester.pumpAndSettle();
+
+      expect(
+        dao.anime!.platformUrls.map((p) => p.platform).toList(),
+        ['Netflix', 'Crunchyroll'],
+      );
+      expect(find.text('Netflix'), findsOneWidget);
+      expect(find.text('Crunchyroll'), findsOneWidget);
+
+      // Step 4-6: Navigate to Edit Anime via AppBar Edit button, change ONLY release time (20:00 -> 21:00 WIB), save
+      await tester.tap(find.byTooltip('Edit Anime'));
+      await tester.pumpAndSettle();
+
+      // Neither Watchlist nor Platforms are shown in Edit Anime
+      expect(find.text('Streaming Platforms'), findsNothing);
+      expect(find.text('Watchlist'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.text('Save Changes'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.widgetWithText(TextFormField, 'Release Time'));
+      await tester.pumpAndSettle();
+      final inputModeBtn = find.byIcon(Icons.keyboard_outlined);
+      if (inputModeBtn.evaluate().isNotEmpty) {
+        await tester.tap(inputModeBtn);
+        await tester.pumpAndSettle();
+        final dialogFields = find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(TextFormField),
+        );
+        await tester.enterText(dialogFields.first, '21');
+        await tester.enterText(dialogFields.last, '00');
+        await tester.pump();
+      }
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Save Changes'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+
+      // Release time converted to canonical 23:00 Asia/Tokyo, while Watchlist & Platforms remain intact!
+      expect(dao.anime!.releaseTime, '23:00');
+      expect(dao.anime!.releaseTimezone, 'Asia/Tokyo');
+      expect(dao.watchlist?.status, Watchlist.statusWatching);
+      expect(
+        dao.anime!.platformUrls.map((p) => p.platform).toList(),
+        ['Netflix', 'Crunchyroll'],
+      );
+      // Back on AnimeDetailScreen showing converted 21:00
+      expect(find.text('Saturday · 21:00'), findsOneWidget);
+
+      // Step 7-11: On Anime Detail, change Watchlist -> Completed, add YouTube platform
+      await tester.tap(find.text('Watching'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Completed'));
+      await tester.pumpAndSettle();
+      expect(dao.watchlist?.status, Watchlist.statusCompleted);
+      expect(find.text('Completed'), findsOneWidget);
+
+      await tester.tap(find.text('Edit Platforms'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, 'Netflix'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Crunchyroll'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Add Platform'),
+        150,
+        scrollable: find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      await tester.tap(find.text('Add Platform'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Platform Name').last,
+        'YouTube',
+      );
+      await tester.tap(find.text('Save Platforms'));
+      await tester.pumpAndSettle();
+
+      expect(dao.watchlist?.status, Watchlist.statusCompleted);
+      expect(
+        dao.anime!.platformUrls.map((p) => p.platform).toList(),
+        ['Netflix', 'Crunchyroll', 'YouTube'],
+      );
+      expect(dao.anime!.title, 'Example Anime');
+      expect(dao.anime!.releaseTime, '23:00');
     });
   });
 }

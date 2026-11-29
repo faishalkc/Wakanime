@@ -6,6 +6,7 @@ import '../../models/anime.dart';
 import '../../models/watchlist.dart';
 import '../../services/image_service.dart';
 import '../../services/timezone_service.dart';
+import '../../widgets/platform_urls_editor.dart';
 import 'edit_anime_screen.dart';
 
 typedef OpenUrlFn = Future<bool> Function(String url);
@@ -120,13 +121,14 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
     final l10n = AppLocalizations.of(context)!;
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -193,6 +195,10 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
         builder: (_) => EditAnimeScreen(
           anime: _anime!,
           activeTimezoneId: effectiveTz,
+          animeDao: widget.animeDao,
+          referenceNow: widget.animeDao != null
+              ? DateTime.utc(2026, 10, 15)
+              : null,
         ),
       ),
     );
@@ -201,6 +207,51 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
       Navigator.pop(context, true);
     } else if (result != null) {
       _loadData();
+    }
+  }
+
+  Future<void> _showEditPlatformsSheet() async {
+    final currentAnime = _anime;
+    if (currentAnime == null) return;
+
+    final updatedLinks = await showModalBottomSheet<List<PlatformLink>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _EditPlatformsBottomSheet(
+        initialLinks: currentAnime.platformUrls,
+      ),
+    );
+
+    if (updatedLinks == null || !mounted) return;
+
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final latestAnime =
+          (await _animeDao.getAnimeById(widget.animeId)) ?? currentAnime;
+      final updatedAnime = latestAnime.copyWith(
+        platformUrls: updatedLinks,
+        updatedAt: DateTime.now().toIso8601String(),
+      );
+      await _animeDao.updateAnime(updatedAnime);
+      await _loadData();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l10n.platformsUpdatedSuccess),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.failedToUpdatePlatforms('$e'))),
+        );
+      }
     }
   }
 
@@ -428,12 +479,25 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
 
           const Divider(height: 32),
 
-          // Platforms (read-only)
-          Text(
-            l10n.platformsTitle,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+          // Platforms (read-only list + inline edit affordance beside section title)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                l10n.platformsTitle,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _showEditPlatformsSheet,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: Text(l10n.editPlatformsAction),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           if (anime.platformUrls.isEmpty)
@@ -535,6 +599,126 @@ class _PlatformReadOnlyTile extends StatelessWidget {
             )
           : null,
       onTap: onOpenUrl,
+    );
+  }
+}
+
+class _EditPlatformsBottomSheet extends StatefulWidget {
+  final List<PlatformLink> initialLinks;
+
+  const _EditPlatformsBottomSheet({
+    required this.initialLinks,
+  });
+
+  @override
+  State<_EditPlatformsBottomSheet> createState() =>
+      _EditPlatformsBottomSheetState();
+}
+
+class _EditPlatformsBottomSheetState extends State<_EditPlatformsBottomSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final List<PlatformEntryControllers> _entries;
+
+  @override
+  void initState() {
+    super.initState();
+    _entries = widget.initialLinks
+        .map(
+          (link) => PlatformEntryControllers(
+            platform: link.platform,
+            url: link.url,
+          ),
+        )
+        .toList();
+  }
+
+  @override
+  void dispose() {
+    for (final entry in _entries) {
+      entry.dispose();
+    }
+    super.dispose();
+  }
+
+  void _addEntry() {
+    setState(() {
+      _entries.add(PlatformEntryControllers());
+    });
+  }
+
+  void _removeEntry(int index) {
+    setState(() {
+      final removed = _entries.removeAt(index);
+      removed.dispose();
+    });
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    final links = PlatformUrlsEditor.toPlatformLinks(_entries);
+    Navigator.pop(context, links);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final media = MediaQuery.of(context);
+    final viewInsets = media.viewInsets;
+
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: media.size.height * 0.88,
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + viewInsets.bottom),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.editPlatformsTitle,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: PlatformUrlsEditor(
+                      entries: _entries,
+                      onAddEntry: _addEntry,
+                      onRemoveEntry: _removeEntry,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: Text(l10n.cancelAction),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _save,
+                        child: Text(l10n.savePlatformsAction),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
