@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../database/anime_dao.dart';
 import '../../models/anime.dart';
 import '../../services/image_service.dart';
+import '../../widgets/platform_urls_editor.dart';
 
 class AddAnimeScreen extends StatefulWidget {
   final String? initialSeason;
@@ -25,7 +26,7 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _yearController;
   late final TextEditingController _timeController;
-  late final TextEditingController _platformController;
+  final List<PlatformEntryControllers> _platformEntries = [];
 
   late String _selectedSeason;
   String? _selectedDay;
@@ -40,7 +41,6 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
       text: (widget.initialYear ?? DateTime.now().year).toString(),
     );
     _timeController = TextEditingController();
-    _platformController = TextEditingController();
 
     _selectedSeason = widget.initialSeason?.toLowerCase() ?? 'fall';
     if (!Anime.validSeasons.contains(_selectedSeason)) {
@@ -53,7 +53,9 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
     _titleController.dispose();
     _yearController.dispose();
     _timeController.dispose();
-    _platformController.dispose();
+    for (final entry in _platformEntries) {
+      entry.dispose();
+    }
     super.dispose();
   }
 
@@ -69,6 +71,19 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
   void _removePickedImage() {
     setState(() {
       _pickedImagePath = null;
+    });
+  }
+
+  void _addPlatformEntry() {
+    setState(() {
+      _platformEntries.add(PlatformEntryControllers());
+    });
+  }
+
+  void _removePlatformEntry(int index) {
+    setState(() {
+      final removed = _platformEntries.removeAt(index);
+      removed.dispose();
     });
   }
 
@@ -98,6 +113,7 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
 
     try {
       final now = DateTime.now().toIso8601String();
+      final platformUrls = PlatformUrlsEditor.toPlatformLinks(_platformEntries);
 
       // 1. Insert anime record first to obtain its auto-increment ID
       final anime = Anime(
@@ -109,9 +125,7 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
         releaseTime: _timeController.text.trim().isEmpty
             ? null
             : _timeController.text.trim(),
-        platform: _platformController.text.trim().isEmpty
-            ? null
-            : _platformController.text.trim(),
+        platformUrls: platformUrls,
         createdAt: now,
         updatedAt: now,
       );
@@ -358,17 +372,20 @@ class _AddAnimeScreenState extends State<AddAnimeScreen> {
                       border: const OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 20),
 
-                  // Platform
-                  TextFormField(
-                    controller: _platformController,
-                    decoration: const InputDecoration(
-                      labelText: 'Platform',
-                      hintText: 'e.g. Crunchyroll, Netflix, Bstation',
-                      prefixIcon: Icon(Icons.tv),
-                      border: OutlineInputBorder(),
+                  // Streaming Platforms
+                  Text(
+                    'Streaming Platforms',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  PlatformUrlsEditor(
+                    entries: _platformEntries,
+                    onAddEntry: _addPlatformEntry,
+                    onRemoveEntry: _removePlatformEntry,
                   ),
                   const SizedBox(height: 24),
 

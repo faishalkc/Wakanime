@@ -1,16 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../database/anime_dao.dart';
 import '../../models/anime.dart';
 import '../../models/watchlist.dart';
 import '../../services/image_service.dart';
 import 'edit_anime_screen.dart';
 
+typedef OpenUrlFn = Future<bool> Function(String url);
+
 class AnimeDetailScreen extends StatefulWidget {
   final int animeId;
+  final OpenUrlFn? onOpenUrl;
+  final AnimeDao? animeDao;
 
   const AnimeDetailScreen({
     super.key,
     required this.animeId,
+    this.onOpenUrl,
+    this.animeDao,
   });
 
   @override
@@ -18,7 +25,10 @@ class AnimeDetailScreen extends StatefulWidget {
 }
 
 class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
-  final _animeDao = AnimeDao();
+  static const MethodChannel _urlChannel =
+      MethodChannel('com.faishalkc.wakanime/url_launcher');
+
+  late final AnimeDao _animeDao = widget.animeDao ?? AnimeDao();
   Anime? _anime;
   Watchlist? _watchlist;
   bool _isLoading = true;
@@ -67,7 +77,9 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Watchlist status updated to ${Watchlist.statusLabel(newStatus)}'),
+          content: Text(
+            'Watchlist status updated to ${Watchlist.statusLabel(newStatus)}',
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -79,9 +91,9 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
     await _loadData();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        const SnackBar(
           content: Text('Removed from Watchlist'),
-          duration: const Duration(seconds: 2),
+          duration: Duration(seconds: 2),
         ),
       );
     }
@@ -103,10 +115,12 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  _watchlist == null ? 'Add to Watchlist' : 'Change Watchlist Status',
+                  _watchlist == null
+                      ? 'Add to Watchlist'
+                      : 'Change Watchlist Status',
                   style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                        fontWeight: FontWeight.bold,
+                      ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
@@ -120,9 +134,8 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
                           : null,
                     ),
                     title: Text(Watchlist.statusLabel(status)),
-                    trailing: isSelected
-                        ? const Chip(label: Text('Current'))
-                        : null,
+                    trailing:
+                        isSelected ? const Chip(label: Text('Current')) : null,
                     onTap: () {
                       Navigator.pop(ctx);
                       _changeWatchlistStatus(status);
@@ -151,51 +164,61 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
     );
   }
 
-  Future<void> _confirmDelete() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Anime'),
-        content: Text(
-          'Are you sure you want to delete "${_anime?.title}"? '
-          'This will also remove it from your watchlist and delete its image.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true) {
-      await _animeDao.deleteAnime(widget.animeId);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Anime deleted')),
-        );
-        Navigator.pop(context, true); // true indicates anime was deleted
-      }
-    }
-  }
-
   Future<void> _editAnime() async {
     if (_anime == null) return;
-    final result = await Navigator.push<Anime>(
+    final result = await Navigator.push<Object?>(
       context,
       MaterialPageRoute(
         builder: (_) => EditAnimeScreen(anime: _anime!),
       ),
     );
-    if (result != null) {
+    if (!mounted) return;
+    if (result == 'deleted') {
+      Navigator.pop(context, true);
+    } else if (result != null) {
       _loadData();
     }
+  }
+
+  Future<void> _openPlatformUrl(String rawUrl) async {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return;
+
+    bool launched = false;
+    try {
+      if (widget.onOpenUrl != null) {
+        launched = await widget.onOpenUrl!(trimmed);
+      } else {
+        final ok = await _urlChannel.invokeMethod<bool>(
+          'openUrl',
+          {'url': trimmed},
+        );
+        launched = ok == true;
+      }
+    } catch (_) {
+      launched = false;
+    }
+
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open watch URL'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  String _formatBroadcast(Anime anime) {
+    final day = anime.releaseDay?.trim();
+    final time = anime.releaseTime?.trim();
+    final hasDay = day != null && day.isNotEmpty;
+    final hasTime = time != null && time.isNotEmpty;
+
+    if (hasDay && hasTime) return '$day · $time';
+    if (hasDay) return day;
+    if (hasTime) return time;
+    return 'Not specified';
   }
 
   @override
@@ -204,14 +227,14 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
 
     if (_isLoading) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(title: const Text('Anime Details')),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_anime == null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: AppBar(title: const Text('Anime Details')),
         body: const Center(child: Text('Anime not found')),
       );
     }
@@ -227,213 +250,241 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
             tooltip: 'Edit Anime',
             onPressed: _editAnime,
           ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete Anime',
-            onPressed: _confirmDelete,
-          ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Poster Image
-          Center(
-            child: Container(
-              width: 180,
-              height: 250,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+          // Header: Compact left cover + primary identity
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 108,
+                height: 152,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ImageService.instance.buildImage(
+                  imagePath: anime.imagePath,
+                  width: 108,
+                  height: 152,
+                  fit: BoxFit.cover,
+                ),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: ImageService.instance.buildImage(
-                imagePath: anime.imagePath,
-                width: 180,
-                height: 250,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Title
-          Text(
-            anime.title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Watchlist Status Card
-          Card(
-            elevation: 0,
-            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Watchlist Status',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (_watchlist != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getStatusColor(
-                              _watchlist!.status,
-                              theme.colorScheme,
-                            ).withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: _getStatusColor(
-                                _watchlist!.status,
-                                theme.colorScheme,
-                              ).withValues(alpha: 0.5),
-                            ),
-                          ),
-                          child: Text(
-                            _watchlist!.label,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: _getStatusColor(
-                                _watchlist!.status,
-                                theme.colorScheme,
-                              ),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        )
-                      else
-                        Text(
-                          'Not in Watchlist',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.tonalIcon(
-                      onPressed: _showWatchlistBottomSheet,
-                      icon: Icon(
-                        _watchlist == null
-                            ? Icons.playlist_add
-                            : Icons.edit_note,
-                      ),
-                      label: Text(
-                        _watchlist == null
-                            ? 'Add to Watchlist'
-                            : 'Update Watchlist Status',
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      anime.title,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 6),
+                    Text(
+                      anime.seasonDisplay,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (anime.source == 'tenrai') ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'TV Series',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    InkWell(
+                      onTap: _showWatchlistBottomSheet,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _watchlist != null
+                              ? _getStatusColor(
+                                  _watchlist!.status,
+                                  theme.colorScheme,
+                                ).withValues(alpha: 0.15)
+                              : theme.colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: _watchlist != null
+                                ? _getStatusColor(
+                                    _watchlist!.status,
+                                    theme.colorScheme,
+                                  ).withValues(alpha: 0.45)
+                                : theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _watchlist != null
+                                  ? Icons.playlist_add_check
+                                  : Icons.playlist_add,
+                              size: 16,
+                              color: _watchlist != null
+                                  ? _getStatusColor(
+                                      _watchlist!.status,
+                                      theme.colorScheme,
+                                    )
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                _watchlist != null
+                                    ? _watchlist!.label
+                                    : 'Add to Watchlist',
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: _watchlist != null
+                                      ? _getStatusColor(
+                                          _watchlist!.status,
+                                          theme.colorScheme,
+                                        )
+                                      : theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 20),
 
-          // Details List
+          const Divider(height: 32),
+
+          // Platforms (read-only)
           Text(
-            'Information',
+            'Platforms',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 8),
-
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+          if (anime.platformUrls.isEmpty)
+            Text(
+              'No platforms added',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          else
+            Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (int i = 0; i < anime.platformUrls.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _PlatformReadOnlyTile(
+                      link: anime.platformUrls[i],
+                      onOpenUrl: anime.platformUrls[i].hasUrl
+                          ? () => _openPlatformUrl(anime.platformUrls[i].url)
+                          : null,
+                    ),
+                  ],
+                ],
               ),
             ),
-            child: Column(
-              children: [
-                _buildInfoTile(
-                  context,
-                  icon: Icons.calendar_month,
-                  label: 'Season',
-                  value: anime.seasonDisplay,
-                ),
-                const Divider(height: 1, indent: 56),
-                _buildInfoTile(
-                  context,
-                  icon: Icons.date_range,
-                  label: 'Release Day',
-                  value: anime.releaseDay ?? 'Not specified',
-                ),
-                const Divider(height: 1, indent: 56),
-                _buildInfoTile(
-                  context,
-                  icon: Icons.access_time,
-                  label: 'Release Time',
-                  value: anime.releaseTime ?? 'Not specified',
-                ),
-                const Divider(height: 1, indent: 56),
-                _buildInfoTile(
-                  context,
-                  icon: Icons.tv,
-                  label: 'Platform',
-                  value: anime.platform ?? 'Not specified',
-                ),
-              ],
+
+          const SizedBox(height: 24),
+
+          // Broadcast (read-only)
+          Text(
+            'Broadcast',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
             ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(
+                Icons.schedule,
+                size: 18,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _formatBroadcast(anime),
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildInfoTile(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
+class _PlatformReadOnlyTile extends StatelessWidget {
+  final PlatformLink link;
+  final VoidCallback? onOpenUrl;
+
+  const _PlatformReadOnlyTile({
+    required this.link,
+    this.onOpenUrl,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     return ListTile(
-      leading: Icon(icon, color: theme.colorScheme.primary),
-      title: Text(
-        label,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
+      leading: Icon(
+        Icons.tv,
+        color: theme.colorScheme.primary,
       ),
-      subtitle: Text(
-        value,
+      title: Text(
+        link.platform,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodyLarge?.copyWith(
           fontWeight: FontWeight.w500,
         ),
       ),
+      trailing: onOpenUrl != null
+          ? IconButton(
+              icon: const Icon(Icons.open_in_new),
+              tooltip: 'Open ${link.platform}',
+              onPressed: onOpenUrl,
+            )
+          : null,
+      onTap: onOpenUrl,
     );
   }
 }

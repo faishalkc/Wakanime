@@ -218,7 +218,7 @@ class AnimeDao {
         a.season_year AS a_season_year,
         a.release_day AS a_release_day,
         a.release_time AS a_release_time,
-        a.platform AS a_platform,
+        a.platform_urls AS a_platform_urls,
         a.source AS a_source,
         a.external_id AS a_external_id,
         a.created_at AS a_created_at,
@@ -240,7 +240,7 @@ class AnimeDao {
         seasonYear: (row['a_season_year'] as num?)?.toInt() ?? DateTime.now().year,
         releaseDay: row['a_release_day'] as String?,
         releaseTime: row['a_release_time'] as String?,
-        platform: row['a_platform'] as String?,
+        platformUrls: Anime.decodePlatformUrls(row['a_platform_urls']),
         source: row['a_source'] as String?,
         externalId: row['a_external_id']?.toString(),
         createdAt: row['a_created_at'] as String? ?? '',
@@ -270,7 +270,7 @@ class AnimeDao {
   // ---------------------------------------------------------------------------
 
   /// Atomically upserts imported anime in a single SQLite transaction.
-  /// Preserves existing local-only fields (`platform`) and never modifies `watchlist`.
+  /// Preserves existing local-only fields (`platform_urls`) and never modifies `watchlist`.
   Future<UpsertSeasonResult> upsertImportedSeason(
     List<ImportBatchEntry> entries, {
     Future<String> Function(int animeId, String stagedPath)? saveStagedImage,
@@ -335,7 +335,7 @@ class AnimeDao {
               }
             }
 
-            // Never touch `platform` or `watchlist` on re-import.
+            // Never touch `platform_urls` or `watchlist` on re-import.
             await txn.update(
               'anime',
               updateValues,
@@ -351,7 +351,7 @@ class AnimeDao {
               'season_year': data.seasonYear,
               'release_day': data.releaseDay,
               'release_time': data.releaseTime,
-              'platform': data.platform,
+              'platform_urls': null,
               'source': data.source,
               'external_id': data.externalId,
               'created_at': now,

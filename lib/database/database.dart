@@ -1,5 +1,6 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+import '../models/anime.dart';
 
 class AppDatabase {
   static final AppDatabase instance = AppDatabase._init();
@@ -19,13 +20,13 @@ class AppDatabase {
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onConfigure: (db) async {
         // Enable SQLite foreign keys cascade
         await db.execute('PRAGMA foreign_keys = ON;');
       },
       onCreate: _createDB,
-      onUpgrade: _upgradeDB,
+      onUpgrade: migrateDatabase,
     );
   }
 
@@ -40,7 +41,7 @@ class AppDatabase {
         season_year INTEGER NOT NULL,
         release_day TEXT,
         release_time TEXT,
-        platform TEXT,
+        platform_urls TEXT,
         source TEXT,
         external_id TEXT,
         created_at TEXT NOT NULL,
@@ -75,7 +76,11 @@ class AppDatabase {
     ''');
   }
 
-  Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
+  static Future<void> migrateDatabase(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
     if (oldVersion < 2) {
       await db.execute('ALTER TABLE anime ADD COLUMN source TEXT;');
       await db.execute('ALTER TABLE anime ADD COLUMN external_id TEXT;');
@@ -84,6 +89,47 @@ class AppDatabase {
         ON anime (source, external_id)
         WHERE source IS NOT NULL AND external_id IS NOT NULL;
       ''');
+    }
+
+    if (oldVersion < 3) {
+      final columnsInfo = await db.rawQuery('PRAGMA table_info(anime);');
+      final columnNames = columnsInfo
+          .map((row) => (row['name'] as String?)?.toLowerCase())
+          .whereType<String>()
+          .toSet();
+
+      if (!columnNames.contains('platform_urls')) {
+        await db.execute('ALTER TABLE anime ADD COLUMN platform_urls TEXT;');
+      }
+
+      // Safely migrate legacy single `platform` values into `platform_urls` JSON array
+      if (columnNames.contains('platform')) {
+        final legacyRows = await db.query(
+          'anime',
+          columns: ['id', 'platform', 'platform_urls'],
+          where:
+              "platform IS NOT NULL AND TRIM(platform) != '' AND (platform_urls IS NULL OR TRIM(platform_urls) = '')",
+        );
+
+        for (final row in legacyRows) {
+          final id = row['id'] as int?;
+          final legacyPlatform = (row['platform'] as String?)?.trim();
+          if (id == null || legacyPlatform == null || legacyPlatform.isEmpty) {
+            continue;
+          }
+          final encoded = Anime.encodePlatformUrls([
+            PlatformLink(platform: legacyPlatform),
+          ]);
+          if (encoded != null) {
+            await db.update(
+              'anime',
+              {'platform_urls': encoded},
+              where: 'id = ?',
+              whereArgs: [id],
+            );
+          }
+        }
+      }
     }
   }
 

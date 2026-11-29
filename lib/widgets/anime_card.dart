@@ -113,7 +113,7 @@ class AnimeCard extends StatelessWidget {
                       const SizedBox(height: 4),
                     ],
                     // Platform
-                    if (anime.platform != null && anime.platform!.isNotEmpty) ...[
+                    if (anime.platformSummary != null) ...[
                       Row(
                         children: [
                           Icon(
@@ -124,7 +124,7 @@ class AnimeCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              anime.platform!,
+                              anime.platformSummary!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(

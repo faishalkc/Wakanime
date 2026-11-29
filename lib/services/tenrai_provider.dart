@@ -289,7 +289,6 @@ class TenraiProvider implements SeasonAnimeProvider {
       seasonYear: seasonYear,
       releaseDay: releaseDay,
       releaseTime: releaseTime,
-      platform: null, // Platform must remain empty from API import
     );
   }
 

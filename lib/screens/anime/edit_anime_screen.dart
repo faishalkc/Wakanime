@@ -2,7 +2,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../database/anime_dao.dart';
 import '../../models/anime.dart';
+import '../../models/watchlist.dart';
 import '../../services/image_service.dart';
+import '../../widgets/platform_urls_editor.dart';
 
 class EditAnimeScreen extends StatefulWidget {
   final Anime anime;
@@ -23,10 +25,12 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _yearController;
   late final TextEditingController _timeController;
-  late final TextEditingController _platformController;
+  late final List<PlatformEntryControllers> _platformEntries;
 
   late String _selectedSeason;
   String? _selectedDay;
+  String? _selectedWatchlistStatus;
+  bool _watchlistLoaded = false;
 
   // Image management state
   String? _currentImagePath; // from DB
@@ -41,7 +45,15 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     _titleController = TextEditingController(text: anime.title);
     _yearController = TextEditingController(text: anime.seasonYear.toString());
     _timeController = TextEditingController(text: anime.releaseTime ?? '');
-    _platformController = TextEditingController(text: anime.platform ?? '');
+
+    _platformEntries = anime.platformUrls
+        .map(
+          (link) => PlatformEntryControllers(
+            platform: link.platform,
+            url: link.url,
+          ),
+        )
+        .toList();
 
     _selectedSeason = anime.season.toLowerCase();
     if (!Anime.validSeasons.contains(_selectedSeason)) {
@@ -50,6 +62,25 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
 
     _selectedDay = anime.releaseDay;
     _currentImagePath = anime.imagePath;
+    _loadWatchlistStatus();
+  }
+
+  Future<void> _loadWatchlistStatus() async {
+    final animeId = widget.anime.id;
+    if (animeId == null) {
+      if (mounted) {
+        setState(() => _watchlistLoaded = true);
+      }
+      return;
+    }
+
+    final watchlist = await _animeDao.getWatchlistByAnimeId(animeId);
+    if (mounted) {
+      setState(() {
+        _selectedWatchlistStatus = watchlist?.status;
+        _watchlistLoaded = true;
+      });
+    }
   }
 
   @override
@@ -57,7 +88,9 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     _titleController.dispose();
     _yearController.dispose();
     _timeController.dispose();
-    _platformController.dispose();
+    for (final entry in _platformEntries) {
+      entry.dispose();
+    }
     super.dispose();
   }
 
@@ -75,6 +108,19 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     setState(() {
       _newPickedImagePath = null;
       _imageRemoved = true;
+    });
+  }
+
+  void _addPlatformEntry() {
+    setState(() {
+      _platformEntries.add(PlatformEntryControllers());
+    });
+  }
+
+  void _removePlatformEntry(int index) {
+    setState(() {
+      final removed = _platformEntries.removeAt(index);
+      removed.dispose();
     });
   }
 
@@ -106,19 +152,18 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
       final animeId = widget.anime.id!;
       String? finalImagePath = _currentImagePath;
 
-      // Handle image updates
       if (_imageRemoved) {
-        // User removed the image: delete old image file, set null
         await ImageService.instance.deleteImage(_currentImagePath);
         finalImagePath = null;
       } else if (_newPickedImagePath != null) {
-        // User picked a new image: replace old file with new one
         finalImagePath = await ImageService.instance.replaceImage(
           animeId: animeId,
           oldImagePath: _currentImagePath,
           newSourcePath: _newPickedImagePath!,
         );
       }
+
+      final platformUrls = PlatformUrlsEditor.toPlatformLinks(_platformEntries);
 
       final updatedAnime = widget.anime.copyWith(
         title: _titleController.text.trim(),
@@ -130,13 +175,22 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
         releaseTime: _timeController.text.trim().isEmpty
             ? null
             : _timeController.text.trim(),
-        platform: _platformController.text.trim().isEmpty
-            ? null
-            : _platformController.text.trim(),
+        platformUrls: platformUrls,
         updatedAt: DateTime.now().toIso8601String(),
       );
 
       await _animeDao.updateAnime(updatedAnime);
+
+      if (_watchlistLoaded) {
+        if (_selectedWatchlistStatus == null) {
+          await _animeDao.removeFromWatchlist(animeId);
+        } else {
+          await _animeDao.setWatchlistStatus(
+            animeId,
+            _selectedWatchlistStatus!,
+          );
+        }
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -159,11 +213,59 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     }
   }
 
+  Future<void> _confirmDelete() async {
+    final animeId = widget.anime.id;
+    if (animeId == null) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Anime'),
+        content: Text(
+          'Are you sure you want to delete "${widget.anime.title}"? '
+          'This will also remove it from your watchlist and delete its image.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await _animeDao.deleteAnime(animeId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Anime deleted')),
+        );
+        Navigator.pop(context, 'deleted');
+      }
+    }
+  }
+
+  Widget _buildSectionHeader(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    // Determine what image to preview
     Widget imagePreviewWidget;
     final bool hasImage = !_imageRemoved &&
         (_newPickedImagePath != null ||
@@ -187,10 +289,10 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
         children: [
           Icon(
             Icons.image_outlined,
-            size: 44,
+            size: 40,
             color: theme.colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             'No Poster',
             style: theme.textTheme.bodySmall?.copyWith(
@@ -212,48 +314,8 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Image Preview & Control
-                  Center(
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 130,
-                          height: 180,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: theme.colorScheme.outlineVariant,
-                            ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: imagePreviewWidget,
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            FilledButton.tonalIcon(
-                              onPressed: _pickImage,
-                              icon: const Icon(Icons.photo_library, size: 18),
-                              label: Text(hasImage ? 'Change Image' : 'Select Image'),
-                            ),
-                            if (hasImage) ...[
-                              const SizedBox(width: 8),
-                              IconButton(
-                                onPressed: _removeImage,
-                                icon: const Icon(Icons.delete_outline),
-                                tooltip: 'Remove Image',
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Title
+                  // Basic Information
+                  _buildSectionHeader(context, 'Basic Information'),
                   TextFormField(
                     controller: _titleController,
                     decoration: const InputDecoration(
@@ -269,13 +331,10 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 16),
-
-                  // Season and Year in a row
+                  const SizedBox(height: 12),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Season Dropdown
                       Expanded(
                         flex: 3,
                         child: DropdownButtonFormField<String>(
@@ -286,8 +345,8 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                             border: OutlineInputBorder(),
                           ),
                           items: Anime.validSeasons.map((s) {
-                            final label =
-                                s[0].toUpperCase() + s.substring(1).toLowerCase();
+                            final label = s[0].toUpperCase() +
+                                s.substring(1).toLowerCase();
                             return DropdownMenuItem(
                               value: s,
                               child: Text(label),
@@ -303,7 +362,6 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      // Season Year
                       Expanded(
                         flex: 2,
                         child: TextFormField(
@@ -328,9 +386,10 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 24),
 
-                  // Release Day Dropdown
+                  // Broadcast
+                  _buildSectionHeader(context, 'Broadcast'),
                   DropdownButtonFormField<String?>(
                     initialValue: _selectedDay,
                     decoration: const InputDecoration(
@@ -356,9 +415,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                       });
                     },
                   ),
-                  const SizedBox(height: 16),
-
-                  // Release Time
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _timeController,
                     readOnly: true,
@@ -380,31 +437,116 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                       border: const OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 24),
 
-                  // Platform
-                  TextFormField(
-                    controller: _platformController,
-                    decoration: const InputDecoration(
-                      labelText: 'Platform',
-                      hintText: 'e.g. Crunchyroll, Netflix, Bstation',
-                      prefixIcon: Icon(Icons.tv),
-                      border: OutlineInputBorder(),
-                    ),
+                  // Streaming Platforms
+                  _buildSectionHeader(context, 'Streaming Platforms'),
+                  PlatformUrlsEditor(
+                    entries: _platformEntries,
+                    onAddEntry: _addPlatformEntry,
+                    onRemoveEntry: _removePlatformEntry,
                   ),
                   const SizedBox(height: 24),
 
-                  // Submit Button
+                  // Watchlist
+                  _buildSectionHeader(context, 'Watchlist'),
+                  if (!_watchlistLoaded)
+                    const LinearProgressIndicator()
+                  else
+                    DropdownButtonFormField<String?>(
+                      initialValue: _selectedWatchlistStatus,
+                      decoration: const InputDecoration(
+                        labelText: 'Status',
+                        prefixIcon: Icon(Icons.playlist_add_check),
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Not in Watchlist'),
+                        ),
+                        ...Watchlist.validStatuses.map((status) {
+                          return DropdownMenuItem<String?>(
+                            value: status,
+                            child: Text(Watchlist.statusLabel(status)),
+                          );
+                        }),
+                      ],
+                      onChanged: (val) {
+                        setState(() {
+                          _selectedWatchlistStatus = val;
+                        });
+                      },
+                    ),
+                  const SizedBox(height: 24),
+
+                  // Cover
+                  _buildSectionHeader(context, 'Cover'),
+                  Row(
+                    children: [
+                      Container(
+                        width: 96,
+                        height: 136,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: imagePreviewWidget,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            FilledButton.tonalIcon(
+                              onPressed: _pickImage,
+                              icon: const Icon(Icons.photo_library, size: 18),
+                              label: Text(
+                                hasImage ? 'Change Image' : 'Select Image',
+                              ),
+                            ),
+                            if (hasImage) ...[
+                              const SizedBox(height: 8),
+                              OutlinedButton.icon(
+                                onPressed: _removeImage,
+                                icon: const Icon(Icons.delete_outline, size: 18),
+                                label: const Text('Remove Image'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 28),
+
+                  // Actions
                   FilledButton(
                     onPressed: _updateAnime,
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     child: const Text(
-                      'Update Anime',
+                      'Save Changes',
                       style: TextStyle(fontSize: 16),
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _confirmDelete,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      side: const BorderSide(color: Colors.red),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete Anime'),
+                  ),
+                  const SizedBox(height: 16),
                 ],
               ),
             ),

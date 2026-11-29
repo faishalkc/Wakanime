@@ -72,7 +72,7 @@ class _InMemoryAnimeDao extends AnimeDao {
             seasonYear: data.seasonYear,
             releaseDay: data.releaseDay,
             releaseTime: data.releaseTime,
-            // Preserve existing platform!
+            // Preserve existing platformUrls!
             updatedAt: now,
           );
           updated++;
@@ -99,7 +99,7 @@ class _InMemoryAnimeDao extends AnimeDao {
               seasonYear: data.seasonYear,
               releaseDay: data.releaseDay,
               releaseTime: data.releaseTime,
-              platform: data.platform,
+              platformUrls: const [],
               source: data.source,
               externalId: data.externalId,
               createdAt: now,
@@ -279,7 +279,6 @@ void main() {
       expect(items[0].externalId, '101');
       expect(items[0].releaseDay, 'Monday');
       expect(items[0].releaseTime, '23:00');
-      expect(items[0].platform, isNull);
 
       expect(items[1].releaseDay, isNull);
       expect(items[1].releaseTime, isNull);
@@ -355,7 +354,7 @@ void main() {
       }
     });
 
-    test('Upsert, preserves platform & watchlist, allows manual anime, handles image failure & rollback', () async {
+    test('Upsert, preserves platformUrls & watchlist, allows manual anime, handles image failure & rollback', () async {
       final dao = _InMemoryAnimeDao();
 
       // Seed a manual anime with the exact same title as an API anime
@@ -366,7 +365,9 @@ void main() {
           imagePath: null,
           season: 'fall',
           seasonYear: 2026,
-          platform: 'Netflix',
+          platformUrls: [
+            PlatformLink(platform: 'Netflix', url: 'https://netflix.example/1'),
+          ],
           source: null,
           externalId: null,
           createdAt: '2026-01-01',
@@ -451,7 +452,7 @@ void main() {
         (a) => a.source == 'tenrai' && a.externalId == '52991',
       );
       expect(apiFrieren.imagePath, '/perm/anime_${apiFrieren.id}_v1.jpg');
-      expect(apiFrieren.platform, isNull);
+      expect(apiFrieren.platformUrls, isEmpty);
 
       final movie = dao.animeTable.firstWhere(
         (a) => a.externalId == '99999',
@@ -476,9 +477,20 @@ void main() {
       ]);
       expect(schedule, isEmpty);
 
-      // 2. User sets platform manually and adds API Frieren to Watchlist
+      // 2. User sets platforms + URLs manually and adds API Frieren to Watchlist
       final frierenIdx = dao.animeTable.indexOf(apiFrieren);
-      dao.animeTable[frierenIdx] = apiFrieren.copyWith(platform: 'Crunchyroll');
+      dao.animeTable[frierenIdx] = apiFrieren.copyWith(
+        platformUrls: const [
+          PlatformLink(
+            platform: 'Crunchyroll',
+            url: 'https://crunchyroll.example/frieren',
+          ),
+          PlatformLink(
+            platform: 'Netflix Indonesia',
+            url: 'https://netflix.example/frieren',
+          ),
+        ],
+      );
       dao.watchlistTable[apiFrieren.id!] = Watchlist(
         id: 2,
         animeId: apiFrieren.id!,
@@ -487,7 +499,7 @@ void main() {
         updatedAt: '2026-10-01',
       );
 
-      // 3. Re-import with image download failure -> must preserve old imagePath, platform, watchlist!
+      // 3. Re-import with image download failure -> must preserve old imagePath, platformUrls, watchlist!
       failImageDownload = true;
       final res2 = await service.importSeason(
         season: 'fall',
@@ -503,7 +515,13 @@ void main() {
       final updatedFrieren = dao.animeTable.firstWhere(
         (a) => a.source == 'tenrai' && a.externalId == '52991',
       );
-      expect(updatedFrieren.platform, 'Crunchyroll');
+      expect(updatedFrieren.platformUrls.length, 2);
+      expect(updatedFrieren.platformUrls[0].platform, 'Crunchyroll');
+      expect(
+        updatedFrieren.platformUrls[0].url,
+        'https://crunchyroll.example/frieren',
+      );
+      expect(updatedFrieren.platformUrls[1].platform, 'Netflix Indonesia');
       expect(updatedFrieren.imagePath, '/perm/anime_${apiFrieren.id}_v1.jpg');
       expect(dao.watchlistTable[apiFrieren.id!]?.status, Watchlist.statusWatching);
 

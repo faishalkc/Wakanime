@@ -322,9 +322,8 @@ class _ScheduleAnimeTile extends StatelessWidget {
                     Text(
                       [
                         item.watchlist.label,
-                        if (anime.platform != null &&
-                            anime.platform!.trim().isNotEmpty)
-                          anime.platform!.trim(),
+                        if (anime.platformSummary != null)
+                          anime.platformSummary!,
                       ].join(' • '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

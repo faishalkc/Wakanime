@@ -7,7 +7,6 @@ class AnimeImportData {
   final int seasonYear;
   final String? releaseDay;
   final String? releaseTime;
-  final String? platform;
 
   const AnimeImportData({
     required this.source,
@@ -18,6 +17,5 @@ class AnimeImportData {
     required this.seasonYear,
     this.releaseDay,
     this.releaseTime,
-    this.platform,
   });
 }

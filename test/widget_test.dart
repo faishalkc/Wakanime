@@ -4,7 +4,7 @@ import 'package:wakanime/models/watchlist.dart';
 
 void main() {
   group('Anime Model Tests', () {
-    test('Anime model serialization and deserialization', () {
+    test('Anime model serialization and deserialization with platformUrls', () {
       final now = DateTime.now().toIso8601String();
       final anime = Anime(
         id: 1,
@@ -14,7 +14,16 @@ void main() {
         seasonYear: 2023,
         releaseDay: 'Friday',
         releaseTime: '23:00',
-        platform: 'Crunchyroll',
+        platformUrls: const [
+          PlatformLink(
+            platform: 'Crunchyroll',
+            url: 'https://www.crunchyroll.com/frieren',
+          ),
+          PlatformLink(
+            platform: 'Netflix Indonesia',
+            url: 'https://www.netflix.com/title/81726714',
+          ),
+        ],
         source: 'tenrai',
         externalId: '52991',
         createdAt: now,
@@ -29,7 +38,7 @@ void main() {
       expect(map['season_year'], 2023);
       expect(map['release_day'], 'Friday');
       expect(map['release_time'], '23:00');
-      expect(map['platform'], 'Crunchyroll');
+      expect(map['platform_urls'], isA<String>());
       expect(map['source'], 'tenrai');
       expect(map['external_id'], '52991');
 
@@ -39,9 +48,48 @@ void main() {
       expect(fromMap.imagePath, anime.imagePath);
       expect(fromMap.season, anime.season);
       expect(fromMap.seasonYear, anime.seasonYear);
+      expect(fromMap.platformUrls.length, 2);
+      expect(fromMap.platformUrls[0].platform, 'Crunchyroll');
+      expect(fromMap.platformUrls[0].url, 'https://www.crunchyroll.com/frieren');
+      expect(fromMap.platformUrls[1].platform, 'Netflix Indonesia');
+      expect(fromMap.platformUrls[1].url, 'https://www.netflix.com/title/81726714');
+      expect(fromMap.platformSummary, 'Crunchyroll, Netflix Indonesia');
       expect(fromMap.source, 'tenrai');
       expect(fromMap.externalId, '52991');
       expect(fromMap.seasonDisplay, 'Fall 2023');
+    });
+
+    test('Anime handles empty, malformed, and legacy platform values safely', () {
+      expect(Anime.encodePlatformUrls(const []), isNull);
+      expect(Anime.decodePlatformUrls(null), isEmpty);
+      expect(Anime.decodePlatformUrls(''), isEmpty);
+      expect(Anime.decodePlatformUrls('{not valid json'), isEmpty);
+      expect(Anime.decodePlatformUrls('{"platform":"NotAList"}'), isEmpty);
+
+      // Legacy fallback when platform_urls is absent
+      final legacy = Anime.fromMap({
+        'id': 2,
+        'title': 'Legacy Anime',
+        'season': 'spring',
+        'season_year': 2025,
+        'platform': 'Bstation',
+        'created_at': '2025-04-01',
+        'updated_at': '2025-04-01',
+      });
+      expect(legacy.platformUrls.length, 1);
+      expect(legacy.platformUrls.first.platform, 'Bstation');
+      expect(legacy.platformUrls.first.url, '');
+      expect(legacy.platformUrls.first.hasUrl, isFalse);
+
+      // Case-insensitive deduplication
+      final deduped = Anime.normalizePlatformUrls(const [
+        PlatformLink(platform: 'Crunchyroll', url: 'https://a.test'),
+        PlatformLink(platform: 'crunchyroll', url: 'https://b.test'),
+        PlatformLink(platform: 'Netflix', url: 'https://c.test'),
+      ]);
+      expect(deduped.length, 2);
+      expect(deduped[0].url, 'https://a.test');
+      expect(deduped[1].platform, 'Netflix');
     });
 
     test('Anime copyWith works correctly', () {
