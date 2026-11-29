@@ -10,6 +10,7 @@ WatchlistItem _makeItem({
   int seasonYear = 2026,
   String? releaseDay,
   String? releaseTime,
+  String? releaseTimezone,
   String status = Watchlist.statusWatching,
 }) {
   return WatchlistItem(
@@ -20,6 +21,7 @@ WatchlistItem _makeItem({
       seasonYear: seasonYear,
       releaseDay: releaseDay,
       releaseTime: releaseTime,
+      releaseTimezone: releaseTimezone,
       createdAt: '2026-10-01',
       updatedAt: '2026-10-01',
     ),
@@ -189,6 +191,89 @@ void main() {
         Anime.currentSeasonYear(DateTime(2027, 10, 5)),
         (season: 'fall', year: 2027),
       );
+    });
+
+    test('buildWeeklySchedule converts timezones across midnight rollovers and sorts chronologically without mutating source anime', () {
+      final items = [
+        // Monday 00:30 JST (UTC+9) -> Sunday 22:30 WIB (UTC+7)
+        _makeItem(
+          id: 10,
+          title: 'Early Monday JST',
+          releaseDay: 'Monday',
+          releaseTime: '00:30',
+          releaseTimezone: 'Asia/Tokyo',
+        ),
+        // Sunday 21:00 JST (UTC+9) -> Sunday 19:00 WIB (UTC+7)
+        _makeItem(
+          id: 11,
+          title: 'Evening Sunday JST',
+          releaseDay: 'Sunday',
+          releaseTime: '21:00',
+          releaseTimezone: 'Asia/Tokyo',
+        ),
+        // Missing timezone stays in Sunday at its original time without inventing one
+        _makeItem(
+          id: 12,
+          title: 'Untyped Timezone Show',
+          releaseDay: 'Sunday',
+          releaseTime: '23:00',
+          releaseTimezone: null,
+        ),
+      ];
+
+      final schedule = buildWeeklySchedule(
+        items,
+        season: 'fall',
+        seasonYear: 2026,
+        targetTimezoneId: 'Asia/Jakarta',
+        referenceNow: DateTime.utc(2026, 10, 15),
+      );
+
+      expect(schedule.length, 1);
+      expect(schedule.first.day, 'Sunday');
+      expect(
+        schedule.first.entries.map((e) => '${e.item.anime.title}@${e.displayTime}').toList(),
+        [
+          'Evening Sunday JST@19:00',
+          'Early Monday JST@22:30',
+          'Untyped Timezone Show@23:00',
+        ],
+      );
+
+      // Source anime data remains untouched
+      expect(items[0].anime.releaseDay, 'Monday');
+      expect(items[0].anime.releaseTime, '00:30');
+      expect(items[0].anime.releaseTimezone, 'Asia/Tokyo');
+    });
+
+    test('buildWeeklySchedule respects DST differences for IANA source/target zones', () {
+      final items = [
+        _makeItem(
+          id: 20,
+          title: 'NY Show',
+          releaseDay: 'Monday',
+          releaseTime: '10:00',
+          releaseTimezone: 'America/New_York',
+        ),
+      ];
+
+      // Winter (January: EST = UTC-5 -> 10:00 EST = 22:00 UTC+7)
+      final winterSchedule = buildWeeklySchedule(
+        items,
+        targetTimezoneId: 'Asia/Jakarta',
+        referenceNow: DateTime.utc(2026, 1, 15),
+      );
+      expect(winterSchedule.single.day, 'Monday');
+      expect(winterSchedule.single.entries.single.displayTime, '22:00');
+
+      // Summer (July: EDT = UTC-4 -> 10:00 EDT = 21:00 UTC+7)
+      final summerSchedule = buildWeeklySchedule(
+        items,
+        targetTimezoneId: 'Asia/Jakarta',
+        referenceNow: DateTime.utc(2026, 7, 15),
+      );
+      expect(summerSchedule.single.day, 'Monday');
+      expect(summerSchedule.single.entries.single.displayTime, '21:00');
     });
   });
 }

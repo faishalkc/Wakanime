@@ -60,6 +60,7 @@ class Anime {
   final int seasonYear;
   final String? releaseDay;
   final String? releaseTime;
+  final String? releaseTimezone;
   final List<PlatformLink> platformUrls;
   final String? source;
   final String? externalId;
@@ -74,6 +75,7 @@ class Anime {
     required this.seasonYear,
     this.releaseDay,
     this.releaseTime,
+    this.releaseTimezone,
     this.platformUrls = const [],
     this.source,
     this.externalId,
@@ -186,6 +188,7 @@ class Anime {
       'season_year': seasonYear,
       'release_day': releaseDay,
       'release_time': releaseTime,
+      'release_timezone': releaseTimezone,
       'platform_urls': encodePlatformUrls(platformUrls),
       'source': source,
       'external_id': externalId,
@@ -203,6 +206,7 @@ class Anime {
       seasonYear: (map['season_year'] as num?)?.toInt() ?? DateTime.now().year,
       releaseDay: map['release_day'] as String?,
       releaseTime: map['release_time'] as String?,
+      releaseTimezone: map['release_timezone'] as String?,
       platformUrls: decodePlatformUrls(
         map['platform_urls'],
         legacyPlatform: map['platform'] as String?,
@@ -222,7 +226,11 @@ class Anime {
     String? season,
     int? seasonYear,
     String? releaseDay,
+    bool clearReleaseDay = false,
     String? releaseTime,
+    bool clearReleaseTime = false,
+    String? releaseTimezone,
+    bool clearReleaseTimezone = false,
     List<PlatformLink>? platformUrls,
     String? source,
     String? externalId,
@@ -235,8 +243,11 @@ class Anime {
       imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
       season: season ?? this.season,
       seasonYear: seasonYear ?? this.seasonYear,
-      releaseDay: releaseDay ?? this.releaseDay,
-      releaseTime: releaseTime ?? this.releaseTime,
+      releaseDay: clearReleaseDay ? null : (releaseDay ?? this.releaseDay),
+      releaseTime: clearReleaseTime ? null : (releaseTime ?? this.releaseTime),
+      releaseTimezone: clearReleaseTimezone
+          ? null
+          : (releaseTimezone ?? this.releaseTimezone),
       platformUrls: platformUrls ?? this.platformUrls,
       source: source ?? this.source,
       externalId: externalId ?? this.externalId,

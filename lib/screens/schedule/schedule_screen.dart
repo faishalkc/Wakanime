@@ -1,20 +1,42 @@
 import 'package:flutter/material.dart';
 import '../../database/anime_dao.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/anime.dart';
 import '../../models/watchlist.dart';
 import '../../services/image_service.dart';
+import '../../services/timezone_service.dart';
 import '../../widgets/empty_state.dart';
 import '../anime/anime_detail_screen.dart';
+
+/// A watchlist anime paired with its effective display time in the active timezone.
+class ScheduledAnimeEntry {
+  final WatchlistItem item;
+  final String? displayTime;
+  final bool isConverted;
+
+  const ScheduledAnimeEntry({
+    required this.item,
+    required this.displayTime,
+    this.isConverted = false,
+  });
+}
 
 /// Represents a single day section in the weekly schedule.
 class DaySchedule {
   final String day;
   final List<WatchlistItem> items;
+  final List<ScheduledAnimeEntry> entries;
 
   const DaySchedule({
     required this.day,
     required this.items,
+    this.entries = const [],
   });
+
+  DaySchedule.fromEntries({
+    required this.day,
+    required this.entries,
+  }) : items = entries.map((e) => e.item).toList(growable: false);
 }
 
 /// Parses an HH:mm time string into minutes since midnight for chronological sorting.
@@ -39,14 +61,18 @@ int parseReleaseTimeMinutes(String? time) {
 /// Groups watchlist anime by release day (Monday -> Sunday) and sorts each day
 /// chronologically by release time, using title as a deterministic tie-breaker.
 /// When [season] and [seasonYear] are provided, only items matching that season
-/// and year are included.
+/// and year are included. When [targetTimezoneId] is provided, each item's
+/// broadcast is converted from its stored `releaseTimezone` before grouping/sorting.
 List<DaySchedule> buildWeeklySchedule(
   List<WatchlistItem> watchlistItems, {
   String? season,
   int? seasonYear,
+  String? targetTimezoneId,
+  DateTime? referenceNow,
 }) {
-  final grouped = <String, List<WatchlistItem>>{};
+  final grouped = <String, List<ScheduledAnimeEntry>>{};
   final targetSeason = season?.trim().toLowerCase();
+  final effectiveTargetTz = targetTimezoneId?.trim();
 
   for (final item in watchlistItems) {
     if (targetSeason != null &&
@@ -57,31 +83,57 @@ List<DaySchedule> buildWeeklySchedule(
       continue;
     }
 
-    final rawDay = item.anime.releaseDay?.trim();
+    String? rawDay = item.anime.releaseDay?.trim();
+    String? displayTime = item.anime.releaseTime?.trim();
+    bool isConverted = false;
+
+    if (effectiveTargetTz != null && effectiveTargetTz.isNotEmpty) {
+      final converted = TimezoneService.instance.convertBroadcast(
+        releaseDay: item.anime.releaseDay,
+        releaseTime: item.anime.releaseTime,
+        releaseTimezone: item.anime.releaseTimezone,
+        targetTimezoneId: effectiveTargetTz,
+        referenceNow: referenceNow,
+      );
+      if (converted != null) {
+        rawDay = converted.day;
+        displayTime = converted.time;
+        isConverted = converted.isConverted;
+      }
+    }
+
     if (rawDay == null || rawDay.isEmpty) continue;
 
     final matchedDay = Anime.validDays.cast<String?>().firstWhere(
-          (d) => d!.toLowerCase() == rawDay.toLowerCase(),
+          (d) => d!.toLowerCase() == rawDay!.toLowerCase(),
           orElse: () => null,
         );
     if (matchedDay == null) continue;
 
-    grouped.putIfAbsent(matchedDay, () => []).add(item);
+    grouped.putIfAbsent(matchedDay, () => []).add(
+          ScheduledAnimeEntry(
+            item: item,
+            displayTime: displayTime,
+            isConverted: isConverted,
+          ),
+        );
   }
 
   final schedule = <DaySchedule>[];
   for (final day in Anime.validDays) {
-    final dayItems = grouped[day];
-    if (dayItems == null || dayItems.isEmpty) continue;
+    final dayEntries = grouped[day];
+    if (dayEntries == null || dayEntries.isEmpty) continue;
 
-    dayItems.sort((a, b) {
-      final timeCmp = parseReleaseTimeMinutes(a.anime.releaseTime)
-          .compareTo(parseReleaseTimeMinutes(b.anime.releaseTime));
+    dayEntries.sort((a, b) {
+      final timeCmp = parseReleaseTimeMinutes(a.displayTime)
+          .compareTo(parseReleaseTimeMinutes(b.displayTime));
       if (timeCmp != 0) return timeCmp;
-      return a.anime.title.toLowerCase().compareTo(b.anime.title.toLowerCase());
+      return a.item.anime.title
+          .toLowerCase()
+          .compareTo(b.item.anime.title.toLowerCase());
     });
 
-    schedule.add(DaySchedule(day: day, items: dayItems));
+    schedule.add(DaySchedule.fromEntries(day: day, entries: dayEntries));
   }
 
   return schedule;
@@ -89,10 +141,12 @@ List<DaySchedule> buildWeeklySchedule(
 
 class ScheduleScreen extends StatefulWidget {
   final int refreshTick;
+  final String? activeTimezoneId;
 
   const ScheduleScreen({
     super.key,
     this.refreshTick = 0,
+    this.activeTimezoneId,
   });
 
   @override
@@ -115,7 +169,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   @override
   void didUpdateWidget(covariant ScheduleScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.refreshTick != oldWidget.refreshTick) {
+    if (widget.refreshTick != oldWidget.refreshTick ||
+        widget.activeTimezoneId != oldWidget.activeTimezoneId) {
       _loadSchedule();
     }
   }
@@ -130,10 +185,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       season: current.season,
       seasonYear: current.year,
     );
+    final targetTz = widget.activeTimezoneId ??
+        TimezoneService.instance.effectiveTimezoneId(null);
     final schedules = buildWeeklySchedule(
       watchlistItems,
       season: current.season,
       seasonYear: current.year,
+      targetTimezoneId: targetTz,
     );
 
     if (mounted) {
@@ -149,7 +207,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => AnimeDetailScreen(animeId: animeId),
+        builder: (_) => AnimeDetailScreen(
+          animeId: animeId,
+          activeTimezoneId: widget.activeTimezoneId,
+        ),
       ),
     );
     _loadSchedule();
@@ -158,12 +219,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Schedule',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          l10n.navSchedule,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: _isLoading
@@ -176,17 +238,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       SizedBox(
                         height: MediaQuery.of(context).size.height * 0.55,
                         child: _hasWatchlistItems
-                            ? const EmptyState(
+                            ? EmptyState(
                                 icon: Icons.schedule_outlined,
-                                title: 'No Scheduled Anime',
-                                message:
-                                    'None of your current season watchlist anime have a release day set yet.',
+                                title: l10n.noScheduledAnimeTitle,
+                                message: l10n.noScheduledAnimeMessage,
                               )
-                            : const EmptyState(
+                            : EmptyState(
                                 icon: Icons.event_busy_outlined,
-                                title: 'No Watchlist Anime This Season',
-                                message:
-                                    'Add current season anime to your watchlist from Seasons to see their weekly release schedule.',
+                                title: l10n.noWatchlistThisSeasonTitle,
+                                message: l10n.noWatchlistThisSeasonMessage,
                               ),
                       ),
                     ],
@@ -202,6 +262,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     itemCount: _daySchedules.length,
                     itemBuilder: (context, index) {
                       final dayGroup = _daySchedules[index];
+                      final entries = dayGroup.entries.isNotEmpty
+                          ? dayGroup.entries
+                          : dayGroup.items
+                              .map(
+                                (item) => ScheduledAnimeEntry(
+                                  item: item,
+                                  displayTime: item.anime.releaseTime,
+                                ),
+                              )
+                              .toList(growable: false);
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 20),
                         child: Column(
@@ -215,7 +285,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    dayGroup.day,
+                                    TimezoneService.localizedWeekday(
+                                      l10n,
+                                      dayGroup.day,
+                                    ),
                                     style:
                                         theme.textTheme.titleMedium?.copyWith(
                                       fontWeight: FontWeight.bold,
@@ -223,7 +296,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                     ),
                                   ),
                                   Text(
-                                    '${dayGroup.items.length}',
+                                    '${entries.length}',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
                                       fontWeight: FontWeight.w600,
@@ -233,10 +306,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                               ),
                             ),
                             // Anime rows for this day
-                            ...dayGroup.items.map(
-                              (item) => _ScheduleAnimeTile(
-                                item: item,
-                                onTap: () => _navigateToDetail(item.anime.id!),
+                            ...entries.map(
+                              (entry) => _ScheduleAnimeTile(
+                                item: entry.item,
+                                displayTime: entry.displayTime,
+                                onTap: () =>
+                                    _navigateToDetail(entry.item.anime.id!),
                               ),
                             ),
                           ],
@@ -251,10 +326,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
 class _ScheduleAnimeTile extends StatelessWidget {
   final WatchlistItem item;
+  final String? displayTime;
   final VoidCallback onTap;
 
   const _ScheduleAnimeTile({
     required this.item,
+    required this.displayTime,
     required this.onTap,
   });
 
@@ -262,7 +339,7 @@ class _ScheduleAnimeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final anime = item.anime;
-    final rawTime = anime.releaseTime?.trim();
+    final rawTime = displayTime?.trim();
     final timeDisplay =
         (rawTime != null && rawTime.isNotEmpty) ? rawTime : '--:--';
 

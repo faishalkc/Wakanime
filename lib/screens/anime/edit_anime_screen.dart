@@ -1,17 +1,24 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../database/anime_dao.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/anime.dart';
 import '../../models/watchlist.dart';
 import '../../services/image_service.dart';
+import '../../services/timezone_service.dart';
 import '../../widgets/platform_urls_editor.dart';
+import '../../widgets/timezone_picker_sheet.dart';
 
 class EditAnimeScreen extends StatefulWidget {
   final Anime anime;
+  final String? activeTimezoneId;
+  final AnimeDao? animeDao;
 
   const EditAnimeScreen({
     super.key,
     required this.anime,
+    this.activeTimezoneId,
+    this.animeDao,
   });
 
   @override
@@ -20,7 +27,7 @@ class EditAnimeScreen extends StatefulWidget {
 
 class _EditAnimeScreenState extends State<EditAnimeScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _animeDao = AnimeDao();
+  late final AnimeDao _animeDao = widget.animeDao ?? AnimeDao();
 
   late final TextEditingController _titleController;
   late final TextEditingController _yearController;
@@ -29,6 +36,8 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
 
   late String _selectedSeason;
   String? _selectedDay;
+  String? _selectedTimezone;
+  String? _activeUserTimezoneId;
   String? _selectedWatchlistStatus;
   bool _watchlistLoaded = false;
 
@@ -61,8 +70,27 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     }
 
     _selectedDay = anime.releaseDay;
+    _selectedTimezone = anime.releaseTimezone;
+    _activeUserTimezoneId = widget.activeTimezoneId;
     _currentImagePath = anime.imagePath;
     _loadWatchlistStatus();
+    if (_activeUserTimezoneId == null) {
+      _loadUserTimezoneSetting();
+    }
+  }
+
+  Future<void> _loadUserTimezoneSetting() async {
+    try {
+      final mode = await _animeDao.getSetting('timezone_mode');
+      final resolved = TimezoneService.instance.effectiveTimezoneId(mode);
+      if (mounted) {
+        setState(() {
+          _activeUserTimezoneId = resolved;
+        });
+      }
+    } catch (_) {
+      // Optional preview falls back cleanly when settings read is unavailable.
+    }
   }
 
   Future<void> _loadWatchlistStatus() async {
@@ -139,9 +167,22 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     }
   }
 
+  Future<void> _selectTimezone() async {
+    final picked = await showTimezonePickerSheet(
+      context,
+      currentTimezone: _selectedTimezone,
+      allowClear: true,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedTimezone = picked.isEmpty ? null : picked;
+    });
+  }
+
   Future<void> _updateAnime() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final l10n = AppLocalizations.of(context)!;
     final year = int.tryParse(_yearController.text.trim()) ?? DateTime.now().year;
 
     setState(() {
@@ -164,6 +205,9 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
       }
 
       final platformUrls = PlatformUrlsEditor.toPlatformLinks(_platformEntries);
+      final normalizedTime = _timeController.text.trim().isEmpty
+          ? null
+          : _timeController.text.trim();
 
       final updatedAnime = widget.anime.copyWith(
         title: _titleController.text.trim(),
@@ -172,9 +216,11 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
         season: _selectedSeason,
         seasonYear: year,
         releaseDay: _selectedDay,
-        releaseTime: _timeController.text.trim().isEmpty
-            ? null
-            : _timeController.text.trim(),
+        clearReleaseDay: _selectedDay == null,
+        releaseTime: normalizedTime,
+        clearReleaseTime: normalizedTime == null,
+        releaseTimezone: _selectedTimezone,
+        clearReleaseTimezone: _selectedTimezone == null,
         platformUrls: platformUrls,
         updatedAt: DateTime.now().toIso8601String(),
       );
@@ -194,14 +240,14 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Anime updated successfully!')),
+          SnackBar(content: Text(l10n.animeUpdatedSuccess)),
         );
         Navigator.pop(context, updatedAnime);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update anime: $e')),
+          SnackBar(content: Text(l10n.failedToUpdateAnime('$e'))),
         );
       }
     } finally {
@@ -217,23 +263,21 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     final animeId = widget.anime.id;
     if (animeId == null) return;
 
+    final l10n = AppLocalizations.of(context)!;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Anime'),
-        content: Text(
-          'Are you sure you want to delete "${widget.anime.title}"? '
-          'This will also remove it from your watchlist and delete its image.',
-        ),
+        title: Text(l10n.deleteAnimeConfirmTitle),
+        content: Text(l10n.deleteAnimeConfirmMessage(widget.anime.title)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancelAction),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(l10n.deleteAction),
           ),
         ],
       ),
@@ -243,7 +287,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
       await _animeDao.deleteAnime(animeId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Anime deleted')),
+          SnackBar(content: Text(l10n.animeDeletedSuccess)),
         );
         Navigator.pop(context, 'deleted');
       }
@@ -262,9 +306,44 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
     );
   }
 
+  String? _buildTimezonePreview(AppLocalizations l10n) {
+    final targetTz = _activeUserTimezoneId;
+    final sourceTz = _selectedTimezone;
+    if (targetTz == null || sourceTz == null || sourceTz == targetTz) {
+      return null;
+    }
+
+    final converted = TimezoneService.instance.convertBroadcast(
+      releaseDay: _selectedDay,
+      releaseTime: _timeController.text.trim().isEmpty
+          ? null
+          : _timeController.text.trim(),
+      releaseTimezone: sourceTz,
+      targetTimezoneId: targetTz,
+    );
+    if (converted == null || !converted.isConverted) return null;
+
+    final dayText = converted.day != null
+        ? TimezoneService.localizedWeekday(l10n, converted.day!)
+        : null;
+    final timeText = converted.time;
+    final schedule = [
+      ?dayText,
+      ?timeText,
+    ].join(' • ');
+    if (schedule.isEmpty) return null;
+
+    return l10n.yourTimezonePreviewLabel(targetTz, schedule);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final timezoneDisplay = _selectedTimezone == null
+        ? ''
+        : '$_selectedTimezone (${TimezoneService.instance.formatUtcOffset(_selectedTimezone!)})';
+    final previewText = _buildTimezonePreview(l10n);
 
     Widget imagePreviewWidget;
     final bool hasImage = !_imageRemoved &&
@@ -294,7 +373,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'No Poster',
+            l10n.noPoster,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -305,7 +384,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Edit Anime'),
+        title: Text(l10n.editAnimeTitle),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -315,18 +394,18 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   // Basic Information
-                  _buildSectionHeader(context, 'Basic Information'),
+                  _buildSectionHeader(context, l10n.basicInformationSection),
                   TextFormField(
                     controller: _titleController,
-                    decoration: const InputDecoration(
-                      labelText: 'Title *',
-                      hintText: 'Enter anime title',
-                      prefixIcon: Icon(Icons.title),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n.titleRequiredLabel,
+                      hintText: l10n.titleHint,
+                      prefixIcon: const Icon(Icons.title),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
-                        return 'Title is required';
+                        return l10n.titleRequiredError;
                       }
                       return null;
                     },
@@ -339,10 +418,10 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                         flex: 3,
                         child: DropdownButtonFormField<String>(
                           initialValue: _selectedSeason,
-                          decoration: const InputDecoration(
-                            labelText: 'Season *',
-                            prefixIcon: Icon(Icons.eco_outlined),
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.seasonRequiredLabel,
+                            prefixIcon: const Icon(Icons.eco_outlined),
+                            border: const OutlineInputBorder(),
                           ),
                           items: Anime.validSeasons.map((s) {
                             final label = s[0].toUpperCase() +
@@ -367,18 +446,18 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                         child: TextFormField(
                           controller: _yearController,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Year *',
-                            prefixIcon: Icon(Icons.calendar_today),
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.yearRequiredLabel,
+                            prefixIcon: const Icon(Icons.calendar_today),
+                            border: const OutlineInputBorder(),
                           ),
                           validator: (val) {
                             if (val == null || val.trim().isEmpty) {
-                              return 'Year required';
+                              return l10n.yearRequiredError;
                             }
                             final num = int.tryParse(val.trim());
                             if (num == null || num < 1900 || num > 2100) {
-                              return 'Invalid year';
+                              return l10n.invalidYearError;
                             }
                             return null;
                           },
@@ -389,23 +468,23 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                   const SizedBox(height: 24),
 
                   // Broadcast
-                  _buildSectionHeader(context, 'Broadcast'),
+                  _buildSectionHeader(context, l10n.broadcastSection),
                   DropdownButtonFormField<String?>(
                     initialValue: _selectedDay,
-                    decoration: const InputDecoration(
-                      labelText: 'Release Day',
-                      prefixIcon: Icon(Icons.date_range),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n.releaseDayLabel,
+                      prefixIcon: const Icon(Icons.date_range),
+                      border: const OutlineInputBorder(),
                     ),
                     items: [
-                      const DropdownMenuItem<String?>(
+                      DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('Not specified'),
+                        child: Text(l10n.notSpecified),
                       ),
                       ...Anime.validDays.map((day) {
                         return DropdownMenuItem<String?>(
                           value: day,
-                          child: Text(day),
+                          child: Text(TimezoneService.localizedWeekday(l10n, day)),
                         );
                       }),
                     ],
@@ -421,8 +500,8 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                     readOnly: true,
                     onTap: _selectTime,
                     decoration: InputDecoration(
-                      labelText: 'Release Time',
-                      hintText: 'Select time (e.g. 23:30)',
+                      labelText: l10n.releaseTimeLabel,
+                      hintText: l10n.releaseTimeHint,
                       prefixIcon: const Icon(Icons.access_time),
                       suffixIcon: _timeController.text.isNotEmpty
                           ? IconButton(
@@ -437,10 +516,64 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                       border: const OutlineInputBorder(),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: _selectTimezone,
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: l10n.releaseTimezoneLabel,
+                        hintText: l10n.releaseTimezoneHint,
+                        prefixIcon: const Icon(Icons.public),
+                        suffixIcon: _selectedTimezone != null
+                            ? IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  setState(() {
+                                    _selectedTimezone = null;
+                                  });
+                                },
+                              )
+                            : const Icon(Icons.arrow_drop_down),
+                        border: const OutlineInputBorder(),
+                      ),
+                      child: Text(
+                        timezoneDisplay.isNotEmpty
+                            ? timezoneDisplay
+                            : l10n.notSpecified,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: timezoneDisplay.isNotEmpty
+                              ? theme.colorScheme.onSurface
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (previewText != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 15,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            previewText,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 24),
 
                   // Streaming Platforms
-                  _buildSectionHeader(context, 'Streaming Platforms'),
+                  _buildSectionHeader(context, l10n.streamingPlatformsSection),
                   PlatformUrlsEditor(
                     entries: _platformEntries,
                     onAddEntry: _addPlatformEntry,
@@ -449,21 +582,21 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                   const SizedBox(height: 24),
 
                   // Watchlist
-                  _buildSectionHeader(context, 'Watchlist'),
+                  _buildSectionHeader(context, l10n.watchlistSection),
                   if (!_watchlistLoaded)
                     const LinearProgressIndicator()
                   else
                     DropdownButtonFormField<String?>(
                       initialValue: _selectedWatchlistStatus,
-                      decoration: const InputDecoration(
-                        labelText: 'Status',
-                        prefixIcon: Icon(Icons.playlist_add_check),
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.statusLabel,
+                        prefixIcon: const Icon(Icons.playlist_add_check),
+                        border: const OutlineInputBorder(),
                       ),
                       items: [
-                        const DropdownMenuItem<String?>(
+                        DropdownMenuItem<String?>(
                           value: null,
-                          child: Text('Not in Watchlist'),
+                          child: Text(l10n.notInWatchlist),
                         ),
                         ...Watchlist.validStatuses.map((status) {
                           return DropdownMenuItem<String?>(
@@ -481,7 +614,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                   const SizedBox(height: 24),
 
                   // Cover
-                  _buildSectionHeader(context, 'Cover'),
+                  _buildSectionHeader(context, l10n.coverSection),
                   Row(
                     children: [
                       Container(
@@ -506,7 +639,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                               onPressed: _pickImage,
                               icon: const Icon(Icons.photo_library, size: 18),
                               label: Text(
-                                hasImage ? 'Change Image' : 'Select Image',
+                                hasImage ? l10n.changeImage : l10n.selectImage,
                               ),
                             ),
                             if (hasImage) ...[
@@ -514,7 +647,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                               OutlinedButton.icon(
                                 onPressed: _removeImage,
                                 icon: const Icon(Icons.delete_outline, size: 18),
-                                label: const Text('Remove Image'),
+                                label: Text(l10n.removeImageAction),
                               ),
                             ],
                           ],
@@ -530,9 +663,9 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: const Text(
-                      'Save Changes',
-                      style: TextStyle(fontSize: 16),
+                    child: Text(
+                      l10n.saveChangesAction,
+                      style: const TextStyle(fontSize: 16),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -544,7 +677,7 @@ class _EditAnimeScreenState extends State<EditAnimeScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 13),
                     ),
                     icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete Anime'),
+                    label: Text(l10n.deleteAnimeAction),
                   ),
                   const SizedBox(height: 16),
                 ],

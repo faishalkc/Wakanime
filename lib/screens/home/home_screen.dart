@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../database/anime_dao.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/watchlist.dart';
+import '../../services/timezone_service.dart';
 import '../../widgets/anime_card.dart';
 import '../../widgets/anime_search_field.dart';
 import '../../widgets/empty_state.dart';
@@ -9,11 +11,13 @@ import '../anime/anime_detail_screen.dart';
 class HomeScreen extends StatefulWidget {
   final VoidCallback? onNavigateToSeasons;
   final int refreshTick;
+  final String? activeTimezoneId;
 
   const HomeScreen({
     super.key,
     this.onNavigateToSeasons,
     this.refreshTick = 0,
+    this.activeTimezoneId,
   });
 
   @override
@@ -92,7 +96,10 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => AnimeDetailScreen(animeId: animeId),
+        builder: (_) => AnimeDetailScreen(
+          animeId: animeId,
+          activeTimezoneId: widget.activeTimezoneId,
+        ),
       ),
     );
     _loadWatchlist();
@@ -100,8 +107,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final targetTimezoneId = widget.activeTimezoneId ??
+        TimezoneService.instance.effectiveTimezoneId(null);
+
     final filterOptions = [
-      {'key': 'all', 'label': 'All'},
+      {'key': 'all', 'label': l10n.filterAll},
       {'key': Watchlist.statusPlanned, 'label': 'Planned'},
       {'key': Watchlist.statusWatching, 'label': 'Watching'},
       {'key': Watchlist.statusCompleted, 'label': 'Completed'},
@@ -119,9 +130,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Wakanime',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          l10n.appTitle,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: Column(
@@ -132,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: AnimeSearchField(
               controller: _searchController,
               query: _searchQuery,
-              hintText: 'Search watchlist...',
+              hintText: l10n.searchWatchlistHint,
               onChanged: _onSearchChanged,
               onClear: _clearSearch,
             ),
@@ -174,27 +185,29 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ? EmptyState(
                                           icon:
                                               Icons.playlist_add_check_outlined,
-                                          title: 'No Anime in Watchlist',
+                                          title: l10n.noAnimeInWatchlistTitle,
                                           message:
-                                              'Your watchlist is empty. Add anime from Seasons to track them here.',
+                                              l10n.noAnimeInWatchlistMessage,
                                           actionLabel:
                                               widget.onNavigateToSeasons != null
-                                                  ? 'Browse Seasons'
+                                                  ? l10n.browseSeasonsAction
                                                   : null,
                                           onAction: widget.onNavigateToSeasons,
                                         )
                                       : EmptyState(
                                           icon: Icons.filter_list_off_outlined,
-                                          title: 'No Anime Found',
-                                          message:
-                                              'No anime with status "${Watchlist.statusLabel(_selectedFilter)}".',
+                                          title: l10n.noAnimeFoundTitle,
+                                          message: l10n.noAnimeWithStatusMessage(
+                                            Watchlist.statusLabel(_selectedFilter),
+                                          ),
                                         ))
                                   : EmptyState(
                                       icon: Icons.search_off_outlined,
-                                      title: 'No Anime Found',
-                                      message:
-                                          'No watchlist anime matches "${_searchQuery.trim()}".',
-                                      actionLabel: 'Clear Search',
+                                      title: l10n.noAnimeFoundTitle,
+                                      message: l10n.noWatchlistMatchMessage(
+                                        _searchQuery.trim(),
+                                      ),
+                                      actionLabel: l10n.clearSearchAction,
                                       onAction: _clearSearch,
                                     ),
                             ),
@@ -216,6 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: AnimeCard(
                                 anime: item.anime,
                                 watchlist: item.watchlist,
+                                targetTimezoneId: targetTimezoneId,
                                 onTap: () => _navigateToDetail(item.anime.id!),
                               ),
                             );

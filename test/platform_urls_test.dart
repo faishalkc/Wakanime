@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wakanime/database/anime_dao.dart';
+import 'package:wakanime/l10n/app_localizations.dart';
 import 'package:wakanime/models/anime.dart';
 import 'package:wakanime/models/watchlist.dart';
 import 'package:wakanime/screens/anime/anime_detail_screen.dart';
@@ -139,9 +140,12 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: AnimeDetailScreen(
             animeId: 7,
             animeDao: _FakeAnimeDao(anime: anime),
+            activeTimezoneId: 'UTC',
             onOpenUrl: (url) async {
               openedUrls.add(url);
               return true;
@@ -186,9 +190,12 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: AnimeDetailScreen(
             animeId: 8,
             animeDao: _FakeAnimeDao(anime: anime),
+            activeTimezoneId: 'UTC',
           ),
         ),
       );
@@ -198,6 +205,48 @@ void main() {
       expect(find.text('No platforms added'), findsOneWidget);
       expect(find.text('Not specified'), findsOneWidget);
       expect(find.byIcon(Icons.open_in_new), findsNothing);
+    });
+
+    testWidgets(
+        'Converts broadcast schedule to active timezone and localizes Indonesian weekday while keeping domain labels',
+        (tester) async {
+      const anime = Anime(
+        id: 9,
+        title: 'Midnight Show',
+        season: 'fall',
+        seasonYear: 2022,
+        releaseDay: 'Monday',
+        releaseTime: '00:30',
+        releaseTimezone: 'Asia/Tokyo',
+        source: 'tenrai',
+        externalId: '99999',
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('id'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AnimeDetailScreen(
+            animeId: 9,
+            animeDao: _FakeAnimeDao(anime: anime),
+            activeTimezoneId: 'Asia/Jakarta',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Monday 00:30 JST (UTC+9) -> Sunday 22:30 WIB (UTC+7) -> Minggu · 22:30
+      expect(find.text('Midnight Show'), findsOneWidget);
+      expect(find.text('Fall 2022'), findsOneWidget);
+      expect(find.text('TV Series'), findsOneWidget);
+      expect(find.text('Minggu · 22:30'), findsOneWidget);
+      expect(
+        find.text('Jadwal siaran sumber: Senin · 00:30 (Asia/Tokyo)'),
+        findsOneWidget,
+      );
     });
   });
 }

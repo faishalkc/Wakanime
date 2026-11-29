@@ -4,10 +4,47 @@ import 'dart:io';
 import '../models/anime.dart';
 import '../models/anime_import_data.dart';
 
+enum ImportErrorCode {
+  noInternet,
+  timeout,
+  network,
+  ssl,
+  rateLimit,
+  unexpectedResponse,
+  malformedData,
+  httpError,
+  databaseError,
+  generic,
+}
+
+enum ImportProgressStage {
+  fetchingPage,
+  preparingImages,
+  savingDatabase,
+}
+
+class ImportProgressInfo {
+  final ImportProgressStage stage;
+  final int? current;
+  final int? total;
+
+  const ImportProgressInfo({
+    required this.stage,
+    this.current,
+    this.total,
+  });
+}
+
 class ImportException implements Exception {
   final String message;
+  final ImportErrorCode code;
+  final int? httpStatusCode;
 
-  const ImportException(this.message);
+  const ImportException(
+    this.message, {
+    this.code = ImportErrorCode.generic,
+    this.httpStatusCode,
+  });
 
   @override
   String toString() => message;
@@ -78,18 +115,22 @@ class TenraiProvider implements SeasonAnimeProvider {
     } on SocketException {
       throw const ImportException(
         'No internet connection. Existing data was not changed.',
+        code: ImportErrorCode.noInternet,
       );
     } on TimeoutException {
       throw const ImportException(
         'Connection timed out while fetching anime data. Existing data was not changed.',
+        code: ImportErrorCode.timeout,
       );
     } on HttpException {
       throw const ImportException(
         'Network error while contacting Tenrai API. Existing data was not changed.',
+        code: ImportErrorCode.network,
       );
     } on HandshakeException {
       throw const ImportException(
         'Secure connection to Tenrai API failed. Existing data was not changed.',
+        code: ImportErrorCode.ssl,
       );
     } finally {
       client.close();
@@ -101,6 +142,7 @@ class TenraiProvider implements SeasonAnimeProvider {
     required String season,
     required int year,
     void Function(String status)? onProgress,
+    void Function(ImportProgressInfo info)? onProgressInfo,
   }) async {
     final normalizedSeason = season.trim().toLowerCase();
     if (!Anime.validSeasons.contains(normalizedSeason)) {
@@ -113,6 +155,12 @@ class TenraiProvider implements SeasonAnimeProvider {
 
     while (hasNextPage && currentPage <= _maxPagesSafetyLimit) {
       onProgress?.call('Fetching page $currentPage...');
+      onProgressInfo?.call(
+        ImportProgressInfo(
+          stage: ImportProgressStage.fetchingPage,
+          current: currentPage,
+        ),
+      );
 
       final uri = Uri.parse('$_baseUrl/$year/$normalizedSeason').replace(
         queryParameters: {
@@ -134,6 +182,7 @@ class TenraiProvider implements SeasonAnimeProvider {
       } on FormatException {
         throw const ImportException(
           'Received an unexpected response from Tenrai API. Existing data was not changed.',
+          code: ImportErrorCode.unexpectedResponse,
         );
       }
 
@@ -141,6 +190,7 @@ class TenraiProvider implements SeasonAnimeProvider {
       if (rawData is! List) {
         throw const ImportException(
           'Malformed season data from Tenrai API. Existing data was not changed.',
+          code: ImportErrorCode.malformedData,
         );
       }
 
@@ -158,6 +208,13 @@ class TenraiProvider implements SeasonAnimeProvider {
       final displayPage = reportedPage ?? currentPage;
       if (lastVisiblePage != null && lastVisiblePage > 0) {
         onProgress?.call('Fetching page $displayPage of $lastVisiblePage...');
+        onProgressInfo?.call(
+          ImportProgressInfo(
+            stage: ImportProgressStage.fetchingPage,
+            current: displayPage,
+            total: lastVisiblePage,
+          ),
+        );
       }
 
       for (final entry in rawData) {
@@ -201,6 +258,7 @@ class TenraiProvider implements SeasonAnimeProvider {
         if (attempt > _maxRetriesPerPage) {
           throw const ImportException(
             'Rate limit reached on Tenrai API. Please try again shortly. Existing data was not changed.',
+            code: ImportErrorCode.rateLimit,
           );
         }
 
@@ -217,6 +275,8 @@ class TenraiProvider implements SeasonAnimeProvider {
 
       throw ImportException(
         'Import failed (HTTP ${response.statusCode}). Existing data was not changed.',
+        code: ImportErrorCode.httpError,
+        httpStatusCode: response.statusCode,
       );
     }
   }
@@ -274,10 +334,14 @@ class TenraiProvider implements SeasonAnimeProvider {
 
     String? releaseDay;
     String? releaseTime;
+    String? releaseTimezone;
     final broadcast = item['broadcast'];
     if (broadcast is Map<String, dynamic>) {
       releaseDay = normalizeBroadcastDay(broadcast['day'] as String?);
       releaseTime = _normalizeBroadcastTime(broadcast['time'] as String?);
+      releaseTimezone = _normalizeBroadcastTimezone(
+        broadcast['timezone'] as String?,
+      );
     }
 
     return AnimeImportData(
@@ -289,6 +353,7 @@ class TenraiProvider implements SeasonAnimeProvider {
       seasonYear: seasonYear,
       releaseDay: releaseDay,
       releaseTime: releaseTime,
+      releaseTimezone: releaseTimezone,
     );
   }
 
@@ -322,6 +387,13 @@ class TenraiProvider implements SeasonAnimeProvider {
     if (rawTime == null) return null;
     final cleaned = rawTime.trim();
     if (cleaned.isEmpty) return null;
+    return cleaned;
+  }
+
+  static String? _normalizeBroadcastTimezone(String? rawTimezone) {
+    if (rawTimezone == null) return null;
+    final cleaned = rawTimezone.trim();
+    if (cleaned.isEmpty || cleaned.toLowerCase() == 'unknown') return null;
     return cleaned;
   }
 }

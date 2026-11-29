@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../models/anime.dart';
 
 /// Holds text controllers for a single Platform + Direct Watch URL pair.
@@ -47,6 +48,7 @@ class PlatformUrlsEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -55,7 +57,7 @@ class PlatformUrlsEditor extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(
-              'No streaming platforms added.',
+              l10n?.noStreamingPlatformsAdded ?? 'No streaming platforms added.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -85,7 +87,8 @@ class PlatformUrlsEditor extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Platform ${index + 1}',
+                          l10n?.platformItemLabel(index + 1) ??
+                              'Platform ${index + 1}',
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: theme.colorScheme.primary,
@@ -94,7 +97,8 @@ class PlatformUrlsEditor extends StatelessWidget {
                         IconButton(
                           onPressed: () => onRemoveEntry(index),
                           icon: const Icon(Icons.close, size: 18),
-                          tooltip: 'Remove Platform',
+                          tooltip: l10n?.removePlatformTooltip ??
+                              'Remove Platform',
                           visualDensity: VisualDensity.compact,
                         ),
                       ],
@@ -102,21 +106,24 @@ class PlatformUrlsEditor extends StatelessWidget {
                     const SizedBox(height: 4),
                     TextFormField(
                       controller: entry.platformController,
-                      decoration: const InputDecoration(
-                        labelText: 'Platform Name',
-                        hintText: 'e.g. Crunchyroll, Netflix Indonesia',
-                        prefixIcon: Icon(Icons.tv),
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n?.platformNameLabel ?? 'Platform Name',
+                        hintText: l10n?.platformNameHint ??
+                            'e.g. Crunchyroll, Netflix Indonesia',
+                        prefixIcon: const Icon(Icons.tv),
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                       validator: (val) {
                         final name = val?.trim() ?? '';
                         final url = entry.urlController.text.trim();
                         if (name.isEmpty && url.isNotEmpty) {
-                          return 'Platform name is required when URL is set';
+                          return l10n?.platformNameRequiredError ??
+                              'Platform name is required when URL is set';
                         }
                         if (_isDuplicatePlatform(index, name)) {
-                          return 'Duplicate platform name';
+                          return l10n?.duplicatePlatformError ??
+                              'Duplicate platform name';
                         }
                         return null;
                       },
@@ -125,11 +132,12 @@ class PlatformUrlsEditor extends StatelessWidget {
                     TextFormField(
                       controller: entry.urlController,
                       keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(
-                        labelText: 'Direct Watch URL',
-                        hintText: 'https://...',
-                        prefixIcon: Icon(Icons.link),
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText:
+                            l10n?.directWatchUrlLabel ?? 'Direct Watch URL',
+                        hintText: l10n?.directWatchUrlHint ?? 'https://...',
+                        prefixIcon: const Icon(Icons.link),
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -141,7 +149,7 @@ class PlatformUrlsEditor extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: onAddEntry,
           icon: const Icon(Icons.add),
-          label: const Text('Add Platform'),
+          label: Text(l10n?.addPlatformAction ?? 'Add Platform'),
         ),
       ],
     );

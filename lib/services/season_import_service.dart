@@ -49,15 +49,27 @@ class SeasonImportService {
     required String season,
     required int year,
     void Function(String status)? onProgress,
+    void Function(ImportProgressInfo info)? onProgressInfo,
     Future<String> Function(int animeId, String stagedPath)? saveStagedImage,
     Future<void> Function(String? path)? deleteImage,
   }) async {
     // 1. Fetch ALL pages sequentially before touching local DB or storage.
-    final rawItems = await _provider.fetchSeason(
-      season: season,
-      year: year,
-      onProgress: onProgress,
-    );
+    final provider = _provider;
+    final List<AnimeImportData> rawItems;
+    if (provider is TenraiProvider) {
+      rawItems = await provider.fetchSeason(
+        season: season,
+        year: year,
+        onProgress: onProgress,
+        onProgressInfo: onProgressInfo,
+      );
+    } else {
+      rawItems = await provider.fetchSeason(
+        season: season,
+        year: year,
+        onProgress: onProgress,
+      );
+    }
 
     // Deduplicate by (source, externalId) in case API pagination shifts across requests.
     final uniqueByKey = <String, AnimeImportData>{};
@@ -92,6 +104,13 @@ class SeasonImportService {
 
     try {
       onProgress?.call('Preparing images (0/${items.length})...');
+      onProgressInfo?.call(
+        ImportProgressInfo(
+          stage: ImportProgressStage.preparingImages,
+          current: 0,
+          total: items.length,
+        ),
+      );
       final stagedPaths = List<String?>.filled(items.length, null);
 
       const batchSize = 4;
@@ -121,10 +140,20 @@ class SeasonImportService {
 
         await Future.wait(futures);
         onProgress?.call('Preparing images ($end/${items.length})...');
+        onProgressInfo?.call(
+          ImportProgressInfo(
+            stage: ImportProgressStage.preparingImages,
+            current: end,
+            total: items.length,
+          ),
+        );
       }
 
       // 3. Commit all records inside a single SQLite transaction.
       onProgress?.call('Saving to local database...');
+      onProgressInfo?.call(
+        const ImportProgressInfo(stage: ImportProgressStage.savingDatabase),
+      );
       final batchEntries = <ImportBatchEntry>[
         for (int i = 0; i < items.length; i++)
           ImportBatchEntry(
@@ -145,6 +174,7 @@ class SeasonImportService {
       } catch (_) {
         throw const ImportException(
           'Failed to save imported anime to local database. Existing data was not changed.',
+          code: ImportErrorCode.databaseError,
         );
       }
 

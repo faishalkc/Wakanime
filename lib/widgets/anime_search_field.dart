@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 
 class AnimeSearchField extends StatelessWidget {
   final TextEditingController controller;
@@ -30,7 +31,8 @@ class AnimeSearchField extends StatelessWidget {
         suffixIcon: query.isNotEmpty
             ? IconButton(
                 icon: const Icon(Icons.clear),
-                tooltip: 'Clear Search',
+                tooltip: AppLocalizations.of(context)?.clearSearchTooltip ??
+                    'Clear Search',
                 onPressed: onClear,
               )
             : null,

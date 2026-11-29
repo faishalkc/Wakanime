@@ -6,13 +6,15 @@ import android.net.Uri
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.TimeZone
 
 class MainActivity : FlutterActivity() {
-    private val channelName = "com.faishalkc.wakanime/url_launcher"
+    private val urlChannelName = "com.faishalkc.wakanime/url_launcher"
+    private val timezoneChannelName = "com.faishalkc.wakanime/timezone"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, urlChannelName)
             .setMethodCallHandler { call, result ->
                 if (call.method == "openUrl") {
                     val rawUrl = call.argument<String>("url")
@@ -37,6 +39,15 @@ class MainActivity : FlutterActivity() {
                     } catch (_: Exception) {
                         result.success(false)
                     }
+                } else {
+                    result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, timezoneChannelName)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "getLocalTimezone") {
+                    result.success(TimeZone.getDefault().id)
                 } else {
                     result.notImplemented()
                 }

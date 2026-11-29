@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../database/anime_dao.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/anime.dart';
 import '../../models/watchlist.dart';
 import '../../services/image_service.dart';
+import '../../services/timezone_service.dart';
 import 'edit_anime_screen.dart';
 
 typedef OpenUrlFn = Future<bool> Function(String url);
@@ -12,12 +14,14 @@ class AnimeDetailScreen extends StatefulWidget {
   final int animeId;
   final OpenUrlFn? onOpenUrl;
   final AnimeDao? animeDao;
+  final String? activeTimezoneId;
 
   const AnimeDetailScreen({
     super.key,
     required this.animeId,
     this.onOpenUrl,
     this.animeDao,
+    this.activeTimezoneId,
   });
 
   @override
@@ -31,6 +35,7 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
   late final AnimeDao _animeDao = widget.animeDao ?? AnimeDao();
   Anime? _anime;
   Watchlist? _watchlist;
+  String? _loadedTimezoneId;
   bool _isLoading = true;
 
   @override
@@ -46,11 +51,21 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
 
     final anime = await _animeDao.getAnimeById(widget.animeId);
     final watchlist = await _animeDao.getWatchlistByAnimeId(widget.animeId);
+    String? resolvedTz = widget.activeTimezoneId;
+    if (resolvedTz == null) {
+      try {
+        final tzMode = await _animeDao.getSetting('timezone_mode');
+        resolvedTz = TimezoneService.instance.effectiveTimezoneId(tzMode);
+      } catch (_) {
+        resolvedTz = TimezoneService.instance.effectiveTimezoneId(null);
+      }
+    }
 
     if (mounted) {
       setState(() {
         _anime = anime;
         _watchlist = watchlist;
+        _loadedTimezoneId = resolvedTz;
         _isLoading = false;
       });
     }
@@ -75,10 +90,11 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
     await _animeDao.setWatchlistStatus(widget.animeId, newStatus);
     await _loadData();
     if (mounted) {
+      final l10n = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Watchlist status updated to ${Watchlist.statusLabel(newStatus)}',
+            l10n.watchlistStatusUpdated(Watchlist.statusLabel(newStatus)),
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -90,16 +106,18 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
     await _animeDao.removeFromWatchlist(widget.animeId);
     await _loadData();
     if (mounted) {
+      final l10n = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Removed from Watchlist'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(l10n.removedFromWatchlist),
+          duration: const Duration(seconds: 2),
         ),
       );
     }
   }
 
   void _showWatchlistBottomSheet() {
+    final l10n = AppLocalizations.of(context)!;
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
@@ -116,8 +134,8 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
               children: [
                 Text(
                   _watchlist == null
-                      ? 'Add to Watchlist'
-                      : 'Change Watchlist Status',
+                      ? l10n.addToWatchlist
+                      : l10n.changeWatchlistStatus,
                   style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -135,7 +153,7 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
                     ),
                     title: Text(Watchlist.statusLabel(status)),
                     trailing:
-                        isSelected ? const Chip(label: Text('Current')) : null,
+                        isSelected ? Chip(label: Text(l10n.currentLabel)) : null,
                     onTap: () {
                       Navigator.pop(ctx);
                       _changeWatchlistStatus(status);
@@ -146,9 +164,9 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
                   const Divider(),
                   ListTile(
                     leading: const Icon(Icons.playlist_remove, color: Colors.red),
-                    title: const Text(
-                      'Remove from Watchlist',
-                      style: TextStyle(color: Colors.red),
+                    title: Text(
+                      l10n.removeFromWatchlist,
+                      style: const TextStyle(color: Colors.red),
                     ),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -166,10 +184,16 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
 
   Future<void> _editAnime() async {
     if (_anime == null) return;
+    final effectiveTz = _loadedTimezoneId ??
+        widget.activeTimezoneId ??
+        TimezoneService.instance.effectiveTimezoneId(null);
     final result = await Navigator.push<Object?>(
       context,
       MaterialPageRoute(
-        builder: (_) => EditAnimeScreen(anime: _anime!),
+        builder: (_) => EditAnimeScreen(
+          anime: _anime!,
+          activeTimezoneId: effectiveTz,
+        ),
       ),
     );
     if (!mounted) return;
@@ -200,54 +224,98 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
     }
 
     if (!launched && mounted) {
+      final l10n = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not open watch URL'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(l10n.couldNotOpenUrl),
+          duration: const Duration(seconds: 2),
         ),
       );
     }
   }
 
-  String _formatBroadcast(Anime anime) {
-    final day = anime.releaseDay?.trim();
-    final time = anime.releaseTime?.trim();
+  ({String primary, String? sourceNote}) _formatBroadcast(
+    Anime anime,
+    AppLocalizations l10n,
+    String targetTimezoneId,
+  ) {
+    final converted = TimezoneService.instance.convertBroadcast(
+      releaseDay: anime.releaseDay,
+      releaseTime: anime.releaseTime,
+      releaseTimezone: anime.releaseTimezone,
+      targetTimezoneId: targetTimezoneId,
+    );
+
+    final day = (converted?.day ?? anime.releaseDay)?.trim();
+    final time = (converted?.time ?? anime.releaseTime)?.trim();
     final hasDay = day != null && day.isNotEmpty;
     final hasTime = time != null && time.isNotEmpty;
 
-    if (hasDay && hasTime) return '$day · $time';
-    if (hasDay) return day;
-    if (hasTime) return time;
-    return 'Not specified';
+    final localizedDay =
+        hasDay ? TimezoneService.localizedWeekday(l10n, day) : null;
+    final primary = [
+      ?localizedDay,
+      if (hasTime) time,
+    ].join(' · ');
+
+    if (primary.isEmpty) {
+      return (primary: l10n.notSpecified, sourceNote: null);
+    }
+
+    String? sourceNote;
+    final sourceTz = anime.releaseTimezone?.trim();
+    if (converted != null &&
+        converted.isConverted &&
+        sourceTz != null &&
+        sourceTz.isNotEmpty &&
+        sourceTz != targetTimezoneId) {
+      final srcDay = anime.releaseDay?.trim();
+      final srcTime = anime.releaseTime?.trim();
+      final srcParts = [
+        if (srcDay != null && srcDay.isNotEmpty)
+          TimezoneService.localizedWeekday(l10n, srcDay),
+        if (srcTime != null && srcTime.isNotEmpty) srcTime,
+      ].join(' · ');
+      if (srcParts.isNotEmpty) {
+        sourceNote = '${l10n.sourceBroadcastLabel}: $srcParts ($sourceTz)';
+      }
+    }
+
+    return (primary: primary, sourceNote: sourceNote);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     if (_isLoading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Anime Details')),
+        appBar: AppBar(title: Text(l10n.animeDetailsTitle)),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_anime == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Anime Details')),
-        body: const Center(child: Text('Anime not found')),
+        appBar: AppBar(title: Text(l10n.animeDetailsTitle)),
+        body: Center(child: Text(l10n.animeNotFound)),
       );
     }
 
     final anime = _anime!;
+    final targetTimezoneId = _loadedTimezoneId ??
+        widget.activeTimezoneId ??
+        TimezoneService.instance.effectiveTimezoneId(null);
+    final broadcastInfo = _formatBroadcast(anime, l10n, targetTimezoneId);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Anime Details'),
+        title: Text(l10n.animeDetailsTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined),
-            tooltip: 'Edit Anime',
+            tooltip: l10n.editAnimeTooltip,
             onPressed: _editAnime,
           ),
         ],
@@ -301,7 +369,7 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
                     if (anime.source == 'tenrai') ...[
                       const SizedBox(height: 2),
                       Text(
-                        'TV Series',
+                        l10n.tvSeriesLabel,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -354,7 +422,7 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
                               child: Text(
                                 _watchlist != null
                                     ? _watchlist!.label
-                                    : 'Add to Watchlist',
+                                    : l10n.addToWatchlist,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: _watchlist != null
@@ -381,7 +449,7 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
 
           // Platforms (read-only)
           Text(
-            'Platforms',
+            l10n.platformsTitle,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -389,7 +457,7 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
           const SizedBox(height: 8),
           if (anime.platformUrls.isEmpty)
             Text(
-              'No platforms added',
+              l10n.noPlatformsAdded,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -423,24 +491,42 @@ class _AnimeDetailScreenState extends State<AnimeDetailScreen> {
 
           // Broadcast (read-only)
           Text(
-            'Broadcast',
+            l10n.broadcastTitle,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 8),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.schedule,
-                size: 18,
-                color: theme.colorScheme.primary,
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.schedule,
+                  size: 18,
+                  color: theme.colorScheme.primary,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  _formatBroadcast(anime),
-                  style: theme.textTheme.bodyLarge,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      broadcastInfo.primary,
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                    if (broadcastInfo.sourceNote != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        broadcastInfo.sourceNote!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -463,6 +549,7 @@ class _PlatformReadOnlyTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return ListTile(
       leading: Icon(
@@ -480,7 +567,7 @@ class _PlatformReadOnlyTile extends StatelessWidget {
       trailing: onOpenUrl != null
           ? IconButton(
               icon: const Icon(Icons.open_in_new),
-              tooltip: 'Open ${link.platform}',
+              tooltip: l10n.openPlatformTooltip(link.platform),
               onPressed: onOpenUrl,
             )
           : null,

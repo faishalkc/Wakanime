@@ -1,6 +1,7 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/anime.dart';
+import '../services/timezone_service.dart';
 
 class AppDatabase {
   static final AppDatabase instance = AppDatabase._init();
@@ -20,7 +21,7 @@ class AppDatabase {
 
     return await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onConfigure: (db) async {
         // Enable SQLite foreign keys cascade
         await db.execute('PRAGMA foreign_keys = ON;');
@@ -41,6 +42,7 @@ class AppDatabase {
         season_year INTEGER NOT NULL,
         release_day TEXT,
         release_time TEXT,
+        release_timezone TEXT,
         platform_urls TEXT,
         source TEXT,
         external_id TEXT,
@@ -79,8 +81,9 @@ class AppDatabase {
   static Future<void> migrateDatabase(
     Database db,
     int oldVersion,
-    int newVersion,
-  ) async {
+    int newVersion, {
+    String? fallbackTimezone,
+  }) async {
     if (oldVersion < 2) {
       await db.execute('ALTER TABLE anime ADD COLUMN source TEXT;');
       await db.execute('ALTER TABLE anime ADD COLUMN external_id TEXT;');
@@ -130,6 +133,41 @@ class AppDatabase {
           }
         }
       }
+    }
+
+    if (oldVersion < 4) {
+      final columnsInfo = await db.rawQuery('PRAGMA table_info(anime);');
+      final columnNames = columnsInfo
+          .map((row) => (row['name'] as String?)?.toLowerCase())
+          .whereType<String>()
+          .toSet();
+
+      if (!columnNames.contains('release_timezone')) {
+        await db.execute('ALTER TABLE anime ADD COLUMN release_timezone TEXT;');
+      }
+
+      String? appTimezone = fallbackTimezone;
+      if (appTimezone == null) {
+        final tzSettingRows = await db.query(
+          'settings',
+          columns: ['value'],
+          where: 'key = ?',
+          whereArgs: ['timezone_mode'],
+          limit: 1,
+        );
+        final tzSetting = tzSettingRows.isNotEmpty
+            ? tzSettingRows.first['value'] as String?
+            : null;
+        appTimezone = TimezoneService.instance.effectiveTimezoneId(tzSetting);
+      }
+
+      // Backfill historical scheduled anime whose source timezone was not stored
+      await db.update(
+        'anime',
+        {'release_timezone': appTimezone},
+        where:
+            "(release_day IS NOT NULL AND TRIM(release_day) != '' OR release_time IS NOT NULL AND TRIM(release_time) != '') AND (release_timezone IS NULL OR TRIM(release_timezone) = '')",
+      );
     }
   }
 

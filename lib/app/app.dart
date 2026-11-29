@@ -1,24 +1,77 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/app_localizations.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/schedule/schedule_screen.dart';
 import '../screens/seasons/seasons_screen.dart';
 import '../screens/settings/settings_screen.dart';
+import '../services/timezone_service.dart';
 import 'routes.dart';
 
-class WakanimeApp extends StatelessWidget {
+/// Resolves device locales cleanly, falling back to English when unsupported.
+Locale resolveAppLocale(
+  Locale? deviceLocale,
+  Iterable<Locale> supportedLocales,
+) {
+  if (deviceLocale != null) {
+    for (final supported in supportedLocales) {
+      if (supported.languageCode == deviceLocale.languageCode) {
+        return supported;
+      }
+    }
+  }
+  return const Locale('en');
+}
+
+class WakanimeApp extends StatefulWidget {
   final ValueNotifier<ThemeMode> themeModeNotifier;
+  final ValueNotifier<String>? languageModeNotifier;
+  final ValueNotifier<String>? timezoneModeNotifier;
 
   const WakanimeApp({
     super.key,
     required this.themeModeNotifier,
+    this.languageModeNotifier,
+    this.timezoneModeNotifier,
   });
 
   @override
+  State<WakanimeApp> createState() => _WakanimeAppState();
+}
+
+class _WakanimeAppState extends State<WakanimeApp> {
+  ValueNotifier<String>? _ownedLanguageNotifier;
+  ValueNotifier<String>? _ownedTimezoneNotifier;
+
+  ValueNotifier<String> get _languageNotifier =>
+      widget.languageModeNotifier ??
+      (_ownedLanguageNotifier ??= ValueNotifier<String>('system'));
+
+  ValueNotifier<String> get _timezoneNotifier =>
+      widget.timezoneModeNotifier ??
+      (_ownedTimezoneNotifier ??= ValueNotifier<String>('system'));
+
+  @override
+  void dispose() {
+    _ownedLanguageNotifier?.dispose();
+    _ownedTimezoneNotifier?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: themeModeNotifier,
-      builder: (context, themeMode, _) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        widget.themeModeNotifier,
+        _languageNotifier,
+        _timezoneNotifier,
+      ]),
+      builder: (context, _) {
+        final themeMode = widget.themeModeNotifier.value;
+        final languageMode = _languageNotifier.value;
+        final activeTimezoneId =
+            TimezoneService.instance.effectiveTimezoneId(_timezoneNotifier.value);
+
         const seedColor = Color(0xFF5C6BC0); // Indigo tone
 
         final lightColorScheme = ColorScheme.fromSeed(
@@ -79,6 +132,13 @@ class WakanimeApp extends StatelessWidget {
           themeMode: themeMode,
           theme: lightTheme,
           darkTheme: darkTheme,
+          locale: languageMode == 'system' ? null : Locale(languageMode),
+          supportedLocales: const [
+            Locale('en'),
+            Locale('id'),
+          ],
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localeResolutionCallback: resolveAppLocale,
           onGenerateRoute: AppRoutes.onGenerateRoute,
           builder: (context, child) {
             final platformBrightness = MediaQuery.platformBrightnessOf(context);
@@ -103,7 +163,12 @@ class WakanimeApp extends StatelessWidget {
               child: child ?? const SizedBox.shrink(),
             );
           },
-          home: MainNavigationShell(themeModeNotifier: themeModeNotifier),
+          home: MainNavigationShell(
+            themeModeNotifier: widget.themeModeNotifier,
+            languageModeNotifier: _languageNotifier,
+            timezoneModeNotifier: _timezoneNotifier,
+            activeTimezoneId: activeTimezoneId,
+          ),
         );
       },
     );
@@ -112,10 +177,16 @@ class WakanimeApp extends StatelessWidget {
 
 class MainNavigationShell extends StatefulWidget {
   final ValueNotifier<ThemeMode> themeModeNotifier;
+  final ValueNotifier<String> languageModeNotifier;
+  final ValueNotifier<String> timezoneModeNotifier;
+  final String activeTimezoneId;
 
   const MainNavigationShell({
     super.key,
     required this.themeModeNotifier,
+    required this.languageModeNotifier,
+    required this.timezoneModeNotifier,
+    required this.activeTimezoneId,
   });
 
   @override
@@ -135,19 +206,26 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     final screens = [
       HomeScreen(
         onNavigateToSeasons: () => _onTabTapped(1),
         refreshTick: _tabRefreshTicks[0],
+        activeTimezoneId: widget.activeTimezoneId,
       ),
       SeasonsScreen(
         refreshTick: _tabRefreshTicks[1],
+        activeTimezoneId: widget.activeTimezoneId,
       ),
       ScheduleScreen(
         refreshTick: _tabRefreshTicks[2],
+        activeTimezoneId: widget.activeTimezoneId,
       ),
       SettingsScreen(
         themeModeNotifier: widget.themeModeNotifier,
+        languageModeNotifier: widget.languageModeNotifier,
+        timezoneModeNotifier: widget.timezoneModeNotifier,
         refreshTick: _tabRefreshTicks[3],
       ),
     ];
@@ -160,26 +238,26 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: _onTabTapped,
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home),
+            label: l10n.navHome,
           ),
           NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: 'Seasons',
+            icon: const Icon(Icons.calendar_month_outlined),
+            selectedIcon: const Icon(Icons.calendar_month),
+            label: l10n.navSeasons,
           ),
           NavigationDestination(
-            icon: Icon(Icons.schedule_outlined),
-            selectedIcon: Icon(Icons.schedule),
-            label: 'Schedule',
+            icon: const Icon(Icons.schedule_outlined),
+            selectedIcon: const Icon(Icons.schedule),
+            label: l10n.navSchedule,
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            selectedIcon: const Icon(Icons.settings),
+            label: l10n.navSettings,
           ),
         ],
       ),

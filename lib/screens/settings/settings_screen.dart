@@ -1,13 +1,22 @@
 import 'package:flutter/material.dart';
 import '../../database/anime_dao.dart';
+import '../../l10n/app_localizations.dart';
+import '../../services/timezone_service.dart';
+import '../../widgets/timezone_picker_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
   final ValueNotifier<ThemeMode> themeModeNotifier;
+  final ValueNotifier<String> languageModeNotifier;
+  final ValueNotifier<String> timezoneModeNotifier;
+  final AnimeDao? animeDao;
   final int refreshTick;
 
   const SettingsScreen({
     super.key,
     required this.themeModeNotifier,
+    required this.languageModeNotifier,
+    required this.timezoneModeNotifier,
+    this.animeDao,
     this.refreshTick = 0,
   });
 
@@ -16,7 +25,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _animeDao = AnimeDao();
+  late final AnimeDao _animeDao = widget.animeDao ?? AnimeDao();
 
   int _animeCount = 0;
   int _watchlistCount = 0;
@@ -72,24 +81,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _animeDao.setSetting('theme_mode', modeString);
   }
 
+  Future<void> _updateLanguage(String mode) async {
+    widget.languageModeNotifier.value = mode;
+    await _animeDao.setSetting('language_mode', mode);
+  }
+
+  Future<void> _updateTimezone(String mode) async {
+    widget.timezoneModeNotifier.value = mode;
+    await _animeDao.setSetting('timezone_mode', mode);
+  }
+
+  Future<void> _pickManualTimezone() async {
+    final currentMode = widget.timezoneModeNotifier.value;
+    final initialTz = currentMode == 'system'
+        ? TimezoneService.instance.deviceTimezoneId
+        : currentMode;
+
+    final picked = await showTimezonePickerSheet(
+      context,
+      currentTimezone: initialTz,
+    );
+
+    if (picked != null && picked.isNotEmpty) {
+      await _updateTimezone(picked);
+    }
+  }
+
   Future<void> _confirmClearData() async {
+    final l10n = AppLocalizations.of(context)!;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear All Data'),
-        content: const Text(
-          'Are you sure you want to delete all anime and watchlist records? '
-          'This will also permanently delete all saved poster images. This action cannot be undone.',
-        ),
+        title: Text(l10n.clearAllDataConfirmTitle),
+        content: Text(l10n.clearAllDataConfirmMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancelAction),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Clear All'),
+            child: Text(l10n.clearAllAction),
           ),
         ],
       ),
@@ -97,10 +130,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (confirm == true) {
       await _animeDao.clearAllData();
+      widget.themeModeNotifier.value = ThemeMode.system;
+      widget.languageModeNotifier.value = 'system';
+      widget.timezoneModeNotifier.value = 'system';
       await _loadStats();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('All data has been cleared')),
+          SnackBar(content: Text(l10n.allDataCleared)),
         );
       }
     }
@@ -109,13 +145,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final currentThemeMode = widget.themeModeNotifier.value;
+    final currentLanguageMode = widget.languageModeNotifier.value;
+    final currentTimezoneMode = widget.timezoneModeNotifier.value;
+    final isSystemTimezone = currentTimezoneMode == 'system';
+    final deviceTz = TimezoneService.instance.deviceTimezoneId;
+    final deviceOffset = TimezoneService.instance.formatUtcOffset(deviceTz);
+    final manualSubtitle = isSystemTimezone
+        ? l10n.selectTimezoneTitle
+        : '$currentTimezoneMode (${TimezoneService.instance.formatUtcOffset(currentTimezoneMode)})';
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Settings',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          l10n.navSettings,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: _isLoading
@@ -125,7 +170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 // Appearance Section
                 Text(
-                  'Appearance',
+                  l10n.appearanceSection,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -144,25 +189,124 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: (val) {
                       if (val != null) _updateTheme(val);
                     },
-                    child: const Column(
+                    child: Column(
                       children: [
                         RadioListTile<ThemeMode>(
-                          title: Text('System Default'),
-                          subtitle: Text('Follow system dark/light mode'),
-                          secondary: Icon(Icons.brightness_auto_outlined),
+                          title: Text(l10n.systemDefault),
+                          subtitle: Text(l10n.followSystemThemeSubtitle),
+                          secondary: const Icon(Icons.brightness_auto_outlined),
                           value: ThemeMode.system,
                         ),
-                        Divider(height: 1),
+                        const Divider(height: 1),
                         RadioListTile<ThemeMode>(
-                          title: Text('Light Theme'),
-                          secondary: Icon(Icons.light_mode_outlined),
+                          title: Text(l10n.lightTheme),
+                          secondary: const Icon(Icons.light_mode_outlined),
                           value: ThemeMode.light,
                         ),
-                        Divider(height: 1),
+                        const Divider(height: 1),
                         RadioListTile<ThemeMode>(
-                          title: Text('Dark Theme'),
-                          secondary: Icon(Icons.dark_mode_outlined),
+                          title: Text(l10n.darkTheme),
+                          secondary: const Icon(Icons.dark_mode_outlined),
                           value: ThemeMode.dark,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Language Section
+                Text(
+                  l10n.languageSection,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: RadioGroup<String>(
+                    groupValue: currentLanguageMode,
+                    onChanged: (val) {
+                      if (val != null) _updateLanguage(val);
+                    },
+                    child: Column(
+                      children: [
+                        RadioListTile<String>(
+                          title: Text(l10n.systemDefault),
+                          subtitle: Text(l10n.followDeviceLanguageSubtitle),
+                          secondary: const Icon(Icons.translate),
+                          value: 'system',
+                        ),
+                        const Divider(height: 1),
+                        RadioListTile<String>(
+                          title: Text(l10n.languageEnglish),
+                          secondary: const Icon(Icons.language),
+                          value: 'en',
+                        ),
+                        const Divider(height: 1),
+                        RadioListTile<String>(
+                          title: Text(l10n.languageIndonesian),
+                          secondary: const Icon(Icons.language),
+                          value: 'id',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Timezone Section
+                Text(
+                  l10n.timezoneSection,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: RadioGroup<String>(
+                    groupValue: isSystemTimezone ? 'system' : 'manual',
+                    onChanged: (val) {
+                      if (val == 'system') {
+                        _updateTimezone('system');
+                      } else if (val == 'manual') {
+                        _pickManualTimezone();
+                      }
+                    },
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.public),
+                          title: Text(l10n.systemDefault),
+                          subtitle: Text(
+                            l10n.timezoneFollowDeviceSubtitle(
+                              '$deviceTz ($deviceOffset)',
+                            ),
+                          ),
+                          trailing: const Radio<String>(value: 'system'),
+                          onTap: () => _updateTimezone('system'),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(Icons.schedule),
+                          title: Text(l10n.timezoneManual),
+                          subtitle: Text(manualSubtitle),
+                          trailing: const Radio<String>(value: 'manual'),
+                          onTap: _pickManualTimezone,
                         ),
                       ],
                     ),
@@ -172,7 +316,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 // Database Statistics
                 Text(
-                  'Database Statistics',
+                  l10n.databaseStatsSection,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -190,7 +334,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       ListTile(
                         leading: Icon(Icons.movie_outlined, color: theme.colorScheme.primary),
-                        title: const Text('Total Anime Stored'),
+                        title: Text(l10n.totalAnimeStored),
                         trailing: Text(
                           '$_animeCount',
                           style: theme.textTheme.titleMedium?.copyWith(
@@ -201,7 +345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const Divider(height: 1),
                       ListTile(
                         leading: Icon(Icons.playlist_add_check, color: theme.colorScheme.primary),
-                        title: const Text('Watchlist Entries'),
+                        title: Text(l10n.watchlistEntries),
                         trailing: Text(
                           '$_watchlistCount',
                           style: theme.textTheme.titleMedium?.copyWith(
@@ -216,7 +360,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 // Data Management
                 Text(
-                  'Data Management',
+                  l10n.dataManagementSection,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -232,11 +376,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   child: ListTile(
                     leading: const Icon(Icons.delete_forever, color: Colors.red),
-                    title: const Text(
-                      'Clear All Data',
-                      style: TextStyle(color: Colors.red),
+                    title: Text(
+                      l10n.clearAllData,
+                      style: const TextStyle(color: Colors.red),
                     ),
-                    subtitle: const Text('Delete all anime records and images'),
+                    subtitle: Text(l10n.clearAllDataSubtitle),
                     onTap: _confirmClearData,
                   ),
                 ),
@@ -244,7 +388,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 // About Wakanime
                 Text(
-                  'About',
+                  l10n.aboutSection,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -262,8 +406,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       ListTile(
                         leading: Icon(Icons.info_outline, color: theme.colorScheme.primary),
-                        title: const Text('Wakanime'),
-                        subtitle: const Text('Offline Anime Watchlist Manager'),
+                        title: Text(l10n.appTitle),
+                        subtitle: Text(l10n.appSubtitle),
                         trailing: const Text(
                           'v1.0.0',
                           style: TextStyle(fontWeight: FontWeight.bold),

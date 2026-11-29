@@ -1,0 +1,294 @@
+{
+  "@@locale": "en",
+  "appTitle": "Wakanime",
+  "appSubtitle": "Offline Anime Watchlist Manager",
+
+  "navHome": "Home",
+  "navSeasons": "Seasons",
+  "navSchedule": "Schedule",
+  "navSettings": "Settings",
+
+  "searchWatchlistHint": "Search watchlist...",
+  "searchSeasonalHint": "Search seasonal anime...",
+  "clearSearchTooltip": "Clear Search",
+  "clearSearchAction": "Clear Search",
+
+  "filterAll": "All",
+  "noAnimeInWatchlistTitle": "No Anime in Watchlist",
+  "noAnimeInWatchlistMessage": "Your watchlist is empty. Add anime from Seasons to track them here.",
+  "browseSeasonsAction": "Browse Seasons",
+  "noAnimeFoundTitle": "No Anime Found",
+  "noAnimeWithStatusMessage": "No anime with status \"{status}\".",
+  "@noAnimeWithStatusMessage": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "noWatchlistMatchMessage": "No watchlist anime matches \"{query}\".",
+  "@noWatchlistMatchMessage": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+
+  "previousSeasonTooltip": "Previous Season",
+  "nextSeasonTooltip": "Next Season",
+  "addAnimeLabel": "Add Anime",
+  "importFromApiLabel": "Import from API",
+  "importingLabel": "Importing...",
+  "importingSeasonTitle": "Importing {season}...",
+  "@importingSeasonTitle": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "seasonalAnimeHeader": "Seasonal Anime",
+  "titlesCount": "{count} Titles",
+  "@titlesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noAnimeForSeasonTitle": "No Anime for This Season",
+  "noAnimeForSeasonMessage": "There is no anime recorded for {season} yet.",
+  "@noAnimeForSeasonMessage": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "noSeasonMatchMessage": "No anime in this season matches \"{query}\".",
+  "@noSeasonMatchMessage": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noAnimeFoundForSeasonMessage": "No anime found for {season}.",
+  "@noAnimeFoundForSeasonMessage": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "importedWithMissingImages": "Imported {total} anime ({inserted} new, {updated} updated), but {failed} image(s) are unavailable.",
+  "@importedWithMissingImages": {
+    "placeholders": {
+      "total": { "type": "int" },
+      "inserted": { "type": "int" },
+      "updated": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "importedSuccess": "Imported {total} anime for {season} ({inserted} new, {updated} updated).",
+  "@importedSuccess": {
+    "placeholders": {
+      "total": { "type": "int" },
+      "season": { "type": "String" },
+      "inserted": { "type": "int" },
+      "updated": { "type": "int" }
+    }
+  },
+  "importFetchingPage": "Fetching page {page}...",
+  "@importFetchingPage": {
+    "placeholders": {
+      "page": { "type": "int" }
+    }
+  },
+  "importFetchingPageOf": "Fetching page {page} of {total}...",
+  "@importFetchingPageOf": {
+    "placeholders": {
+      "page": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "importPreparingImages": "Preparing images ({done}/{total})...",
+  "@importPreparingImages": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "importSavingDatabase": "Saving to local database...",
+  "importErrorNoInternet": "No internet connection. Existing data was not changed.",
+  "importErrorTimeout": "Connection timed out while fetching anime data. Existing data was not changed.",
+  "importErrorNetwork": "Network error while contacting Tenrai API. Existing data was not changed.",
+  "importErrorSsl": "Secure connection to Tenrai API failed. Existing data was not changed.",
+  "importErrorRateLimit": "Rate limit reached on Tenrai API. Please try again shortly. Existing data was not changed.",
+  "importErrorUnexpectedResponse": "Received an unexpected response from Tenrai API. Existing data was not changed.",
+  "importErrorMalformedData": "Malformed season data from Tenrai API. Existing data was not changed.",
+  "importErrorDatabase": "Failed to save imported anime to local database. Existing data was not changed.",
+  "importErrorHttp": "Import failed (HTTP {statusCode}). Existing data was not changed.",
+  "@importErrorHttp": {
+    "placeholders": {
+      "statusCode": { "type": "int" }
+    }
+  },
+  "importErrorGeneric": "Import failed. Existing data was not changed.",
+
+  "noScheduledAnimeTitle": "No Scheduled Anime",
+  "noScheduledAnimeMessage": "None of your current season watchlist anime have a release day set yet.",
+  "noWatchlistThisSeasonTitle": "No Watchlist Anime This Season",
+  "noWatchlistThisSeasonMessage": "Add current season anime to your watchlist from Seasons to see their weekly release schedule.",
+
+  "appearanceSection": "Appearance",
+  "systemDefault": "System Default",
+  "followSystemThemeSubtitle": "Follow system dark/light mode",
+  "lightTheme": "Light Theme",
+  "darkTheme": "Dark Theme",
+
+  "languageSection": "Language",
+  "followDeviceLanguageSubtitle": "Follow Android device language",
+  "languageEnglish": "English",
+  "languageIndonesian": "Bahasa Indonesia",
+
+  "timezoneSection": "Timezone",
+  "timezoneFollowDeviceSubtitle": "Use Android device timezone ({timezone})",
+  "@timezoneFollowDeviceSubtitle": {
+    "placeholders": {
+      "timezone": { "type": "String" }
+    }
+  },
+  "timezoneManual": "Manual Timezone",
+  "selectTimezoneTitle": "Select Timezone",
+  "searchTimezoneHint": "Search IANA timezone (e.g. Asia/Jakarta)...",
+  "noTimezoneFound": "No matching timezone found.",
+
+  "databaseStatsSection": "Database Statistics",
+  "totalAnimeStored": "Total Anime Stored",
+  "watchlistEntries": "Watchlist Entries",
+
+  "dataManagementSection": "Data Management",
+  "clearAllData": "Clear All Data",
+  "clearAllDataSubtitle": "Delete all anime records and images",
+  "clearAllDataConfirmTitle": "Clear All Data",
+  "clearAllDataConfirmMessage": "Are you sure you want to delete all anime and watchlist records? This will also permanently delete all saved poster images. This action cannot be undone.",
+  "cancelAction": "Cancel",
+  "clearAllAction": "Clear All",
+  "allDataCleared": "All data has been cleared",
+
+  "aboutSection": "About",
+
+  "animeDetailsTitle": "Anime Details",
+  "editAnimeTooltip": "Edit Anime",
+  "animeNotFound": "Anime not found",
+  "addToWatchlist": "Add to Watchlist",
+  "changeWatchlistStatus": "Change Watchlist Status",
+  "currentLabel": "Current",
+  "removeFromWatchlist": "Remove from Watchlist",
+  "watchlistStatusUpdated": "Watchlist status updated to {status}",
+  "@watchlistStatusUpdated": {
+    "placeholders": {
+      "status": { "type": "String" }
+    }
+  },
+  "removedFromWatchlist": "Removed from Watchlist",
+  "tvSeriesLabel": "TV Series",
+  "platformsTitle": "Platforms",
+  "noPlatformsAdded": "No platforms added",
+  "openPlatformTooltip": "Open {platform}",
+  "@openPlatformTooltip": {
+    "placeholders": {
+      "platform": { "type": "String" }
+    }
+  },
+  "couldNotOpenUrl": "Could not open watch URL",
+  "broadcastTitle": "Broadcast",
+  "notSpecified": "Not specified",
+
+  "addAnimeTitle": "Add Anime",
+  "editAnimeTitle": "Edit Anime",
+  "basicInformationSection": "Basic Information",
+  "broadcastSection": "Broadcast",
+  "streamingPlatformsSection": "Streaming Platforms",
+  "watchlistSection": "Watchlist",
+  "coverSection": "Cover",
+  "noPoster": "No Poster",
+  "selectImage": "Select Image",
+  "changeImage": "Change Image",
+  "removeImageTooltip": "Remove Image",
+  "removeImageAction": "Remove Image",
+  "titleRequiredLabel": "Title *",
+  "titleHint": "Enter anime title",
+  "titleRequiredError": "Title is required",
+  "seasonRequiredLabel": "Season *",
+  "yearRequiredLabel": "Year *",
+  "yearRequiredError": "Year required",
+  "invalidYearError": "Invalid year",
+  "releaseDayLabel": "Release Day",
+  "releaseTimeLabel": "Release Time",
+  "releaseTimeHint": "Select time (e.g. 23:30)",
+  "releaseTimezoneLabel": "Broadcast Timezone",
+  "releaseTimezoneHint": "Select source broadcast timezone",
+  "sourceBroadcastLabel": "Source broadcast",
+  "yourTimezonePreviewLabel": "Your timezone ({timezone}): {schedule}",
+  "@yourTimezonePreviewLabel": {
+    "placeholders": {
+      "timezone": { "type": "String" },
+      "schedule": { "type": "String" }
+    }
+  },
+  "statusLabel": "Status",
+  "notInWatchlist": "Not in Watchlist",
+  "saveAnimeAction": "Save Anime",
+  "saveChangesAction": "Save Changes",
+  "deleteAnimeAction": "Delete Anime",
+  "deleteAnimeConfirmTitle": "Delete Anime",
+  "deleteAnimeConfirmMessage": "Are you sure you want to delete \"{title}\"? This will also remove it from your watchlist and delete its image.",
+  "@deleteAnimeConfirmMessage": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "deleteAction": "Delete",
+  "animeAddedSuccess": "Anime successfully added!",
+  "animeUpdatedSuccess": "Anime updated successfully!",
+  "animeDeletedSuccess": "Anime deleted",
+  "failedToSaveAnime": "Failed to save anime: {error}",
+  "@failedToSaveAnime": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "failedToUpdateAnime": "Failed to update anime: {error}",
+  "@failedToUpdateAnime": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+
+  "noStreamingPlatformsAdded": "No streaming platforms added.",
+  "platformItemLabel": "Platform {index}",
+  "@platformItemLabel": {
+    "placeholders": {
+      "index": { "type": "int" }
+    }
+  },
+  "removePlatformTooltip": "Remove Platform",
+  "platformNameLabel": "Platform Name",
+  "platformNameHint": "e.g. Crunchyroll, Netflix Indonesia",
+  "platformNameRequiredError": "Platform name is required when URL is set",
+  "duplicatePlatformError": "Duplicate platform name",
+  "directWatchUrlLabel": "Direct Watch URL",
+  "directWatchUrlHint": "https://...",
+  "addPlatformAction": "Add Platform",
+
+  "weekdayMonday": "Monday",
+  "weekdayTuesday": "Tuesday",
+  "weekdayWednesday": "Wednesday",
+  "weekdayThursday": "Thursday",
+  "weekdayFriday": "Friday",
+  "weekdaySaturday": "Saturday",
+  "weekdaySunday": "Sunday"
+}

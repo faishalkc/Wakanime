@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 
 class SeasonSelector extends StatelessWidget {
   final String season;
@@ -59,7 +60,8 @@ class SeasonSelector extends StatelessWidget {
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left),
-            tooltip: 'Previous Season',
+            tooltip: AppLocalizations.of(context)?.previousSeasonTooltip ??
+                'Previous Season',
             onPressed: _onPrevious,
           ),
           Row(
@@ -77,7 +79,8 @@ class SeasonSelector extends StatelessWidget {
           ),
           IconButton(
             icon: const Icon(Icons.chevron_right),
-            tooltip: 'Next Season',
+            tooltip: AppLocalizations.of(context)?.nextSeasonTooltip ??
+                'Next Season',
             onPressed: _onNext,
           ),
         ],

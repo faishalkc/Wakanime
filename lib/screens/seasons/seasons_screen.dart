@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../database/anime_dao.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/anime.dart';
 import '../../models/watchlist.dart';
 import '../../services/season_import_service.dart';
 import '../../services/tenrai_provider.dart';
+import '../../services/timezone_service.dart';
 import '../../widgets/anime_card.dart';
 import '../../widgets/anime_search_field.dart';
 import '../../widgets/empty_state.dart';
@@ -13,10 +15,12 @@ import '../anime/anime_detail_screen.dart';
 
 class SeasonsScreen extends StatefulWidget {
   final int refreshTick;
+  final String? activeTimezoneId;
 
   const SeasonsScreen({
     super.key,
     this.refreshTick = 0,
+    this.activeTimezoneId,
   });
 
   @override
@@ -36,7 +40,7 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
   Map<int, Watchlist> _watchlistMap = {};
   bool _isLoading = true;
   bool _isImporting = false;
-  String _importStatus = '';
+  ImportProgressInfo? _importProgress;
 
   @override
   void initState() {
@@ -102,26 +106,74 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
     return '$cap $year';
   }
 
+  String _localizeProgress(AppLocalizations l10n, ImportProgressInfo? info) {
+    if (info == null) return '';
+    switch (info.stage) {
+      case ImportProgressStage.fetchingPage:
+        final current = info.current ?? 1;
+        final total = info.total;
+        if (total != null && total > 0) {
+          return l10n.importFetchingPageOf(current, total);
+        }
+        return l10n.importFetchingPage(current);
+      case ImportProgressStage.preparingImages:
+        return l10n.importPreparingImages(info.current ?? 0, info.total ?? 0);
+      case ImportProgressStage.savingDatabase:
+        return l10n.importSavingDatabase;
+    }
+  }
+
+  String _localizeImportError(AppLocalizations l10n, ImportException e) {
+    switch (e.code) {
+      case ImportErrorCode.noInternet:
+        return l10n.importErrorNoInternet;
+      case ImportErrorCode.timeout:
+        return l10n.importErrorTimeout;
+      case ImportErrorCode.network:
+        return l10n.importErrorNetwork;
+      case ImportErrorCode.ssl:
+        return l10n.importErrorSsl;
+      case ImportErrorCode.rateLimit:
+        return l10n.importErrorRateLimit;
+      case ImportErrorCode.unexpectedResponse:
+        return l10n.importErrorUnexpectedResponse;
+      case ImportErrorCode.malformedData:
+        return l10n.importErrorMalformedData;
+      case ImportErrorCode.databaseError:
+        return l10n.importErrorDatabase;
+      case ImportErrorCode.httpError:
+        return e.httpStatusCode != null
+            ? l10n.importErrorHttp(e.httpStatusCode!)
+            : l10n.importErrorGeneric;
+      case ImportErrorCode.generic:
+        return l10n.importErrorGeneric;
+    }
+  }
+
   Future<void> _importFromApi() async {
     if (_isImporting) return;
 
+    final l10n = AppLocalizations.of(context)!;
     final targetSeason = _currentSeason;
     final targetYear = _currentYear;
     final seasonLabel = _formatSeasonLabel(targetSeason, targetYear);
 
     setState(() {
       _isImporting = true;
-      _importStatus = 'Importing $seasonLabel...';
+      _importProgress = const ImportProgressInfo(
+        stage: ImportProgressStage.fetchingPage,
+        current: 1,
+      );
     });
 
     try {
       final result = await _importService.importSeason(
         season: targetSeason,
         year: targetYear,
-        onProgress: (status) {
+        onProgressInfo: (info) {
           if (mounted) {
             setState(() {
-              _importStatus = status;
+              _importProgress = info;
             });
           }
         },
@@ -131,15 +183,24 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
       await _loadData();
       if (!mounted) return;
 
+      final afterL10n = AppLocalizations.of(context)!;
       final String message;
       if (result.totalProcessed == 0) {
-        message = 'No anime found for $seasonLabel.';
+        message = afterL10n.noAnimeFoundForSeasonMessage(seasonLabel);
       } else if (result.failedImageCount > 0) {
-        message =
-            'Imported ${result.totalProcessed} anime (${result.insertedCount} new, ${result.updatedCount} updated), but ${result.failedImageCount} image(s) are unavailable.';
+        message = afterL10n.importedWithMissingImages(
+          result.totalProcessed,
+          result.insertedCount,
+          result.updatedCount,
+          result.failedImageCount,
+        );
       } else {
-        message =
-            'Imported ${result.totalProcessed} anime for $seasonLabel (${result.insertedCount} new, ${result.updatedCount} updated).';
+        message = afterL10n.importedSuccess(
+          result.totalProcessed,
+          seasonLabel,
+          result.insertedCount,
+          result.updatedCount,
+        );
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -147,23 +208,23 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
       );
     } on ImportException catch (e) {
       if (mounted) {
+        final afterL10n = AppLocalizations.of(context) ?? l10n;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
+          SnackBar(content: Text(_localizeImportError(afterL10n, e))),
         );
       }
     } catch (_) {
       if (mounted) {
+        final afterL10n = AppLocalizations.of(context) ?? l10n;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Import failed. Existing data was not changed.'),
-          ),
+          SnackBar(content: Text(afterL10n.importErrorGeneric)),
         );
       }
     } finally {
       if (mounted) {
         setState(() {
           _isImporting = false;
-          _importStatus = '';
+          _importProgress = null;
         });
       }
     }
@@ -189,6 +250,7 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
         builder: (_) => AddAnimeScreen(
           initialSeason: _currentSeason,
           initialYear: _currentYear,
+          defaultTimezoneId: widget.activeTimezoneId,
         ),
       ),
     );
@@ -202,7 +264,10 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => AnimeDetailScreen(animeId: animeId),
+        builder: (_) => AnimeDetailScreen(
+          animeId: animeId,
+          activeTimezoneId: widget.activeTimezoneId,
+        ),
       ),
     );
 
@@ -212,6 +277,11 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final targetTimezoneId = widget.activeTimezoneId ??
+        TimezoneService.instance.effectiveTimezoneId(null);
+    final seasonLabel = _formatSeasonLabel(_currentSeason, _currentYear);
+    final importStatusText = _localizeProgress(l10n, _importProgress);
     final trimmedQuery = _searchQuery.trim().toLowerCase();
     final filteredAnime = trimmedQuery.isEmpty
         ? _seasonalAnime
@@ -221,9 +291,9 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Seasons',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          l10n.navSeasons,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: Column(
@@ -252,7 +322,7 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
                       child: FilledButton.tonalIcon(
                         onPressed: _isImporting ? null : _navigateToAddAnime,
                         icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Add Anime'),
+                        label: Text(l10n.addAnimeLabel),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -261,7 +331,9 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
                         onPressed: _isImporting ? null : _importFromApi,
                         icon: const Icon(Icons.download, size: 18),
                         label: Text(
-                          _isImporting ? 'Importing...' : 'Import from API',
+                          _isImporting
+                              ? l10n.importingLabel
+                              : l10n.importFromApiLabel,
                         ),
                       ),
                     ),
@@ -283,15 +355,15 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Importing ${_formatSeasonLabel(_currentSeason, _currentYear)}...',
+                            l10n.importingSeasonTitle(seasonLabel),
                             style: theme.textTheme.labelLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          if (_importStatus.isNotEmpty) ...[
+                          if (importStatusText.isNotEmpty) ...[
                             const SizedBox(height: 4),
                             Text(
-                              _importStatus,
+                              importStatusText,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -309,7 +381,7 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
                 AnimeSearchField(
                   controller: _searchController,
                   query: _searchQuery,
-                  hintText: 'Search seasonal anime...',
+                  hintText: l10n.searchSeasonalHint,
                   onChanged: _onSearchChanged,
                   onClear: _clearSearch,
                 ),
@@ -329,13 +401,13 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Seasonal Anime',
+                              l10n.seasonalAnimeHeader,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             Text(
-                              '${filteredAnime.length} Titles',
+                              l10n.titlesCount(filteredAnime.length),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -348,19 +420,19 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
                         if (_seasonalAnime.isEmpty)
                           EmptyState(
                             icon: Icons.movie_filter_outlined,
-                            title: 'No Anime for This Season',
-                            message:
-                                'There is no anime recorded for ${_currentSeason[0].toUpperCase()}${_currentSeason.substring(1)} $_currentYear yet.',
-                            actionLabel: 'Add Anime',
+                            title: l10n.noAnimeForSeasonTitle,
+                            message: l10n.noAnimeForSeasonMessage(seasonLabel),
+                            actionLabel: l10n.addAnimeLabel,
                             onAction: _navigateToAddAnime,
                           )
                         else if (filteredAnime.isEmpty)
                           EmptyState(
                             icon: Icons.search_off_outlined,
-                            title: 'No Anime Found',
-                            message:
-                                'No anime in this season matches "${_searchQuery.trim()}".',
-                            actionLabel: 'Clear Search',
+                            title: l10n.noAnimeFoundTitle,
+                            message: l10n.noSeasonMatchMessage(
+                              _searchQuery.trim(),
+                            ),
+                            actionLabel: l10n.clearSearchAction,
                             onAction: _clearSearch,
                           )
                         else
@@ -372,6 +444,7 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
                                 watchlist: anime.id != null
                                     ? _watchlistMap[anime.id!]
                                     : null,
+                                targetTimezoneId: targetTimezoneId,
                                 onTap: () => _navigateToDetail(anime.id!),
                               ),
                             );
@@ -386,7 +459,7 @@ class _SeasonsScreenState extends State<SeasonsScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _isImporting ? null : _navigateToAddAnime,
-        tooltip: 'Add Anime',
+        tooltip: l10n.addAnimeLabel,
         child: const Icon(Icons.add),
       ),
     );

@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../models/anime.dart';
 import '../models/watchlist.dart';
 import '../services/image_service.dart';
+import '../services/timezone_service.dart';
 
 class AnimeCard extends StatelessWidget {
   final Anime anime;
   final Watchlist? watchlist;
   final VoidCallback onTap;
+  final String? targetTimezoneId;
 
   const AnimeCard({
     super.key,
     required this.anime,
     this.watchlist,
     required this.onTap,
+    this.targetTimezoneId,
   });
 
   Color _getStatusColor(String status, ColorScheme colorScheme) {
@@ -30,20 +34,39 @@ class AnimeCard extends StatelessWidget {
     }
   }
 
+  String _buildScheduleText(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    String? day = anime.releaseDay?.trim();
+    String? time = anime.releaseTime?.trim();
+
+    if (targetTimezoneId != null && targetTimezoneId!.trim().isNotEmpty) {
+      final converted = TimezoneService.instance.convertBroadcast(
+        releaseDay: anime.releaseDay,
+        releaseTime: anime.releaseTime,
+        releaseTimezone: anime.releaseTimezone,
+        targetTimezoneId: targetTimezoneId!,
+      );
+      if (converted != null) {
+        day = converted.day;
+        time = converted.time;
+      }
+    }
+
+    String schedule = '';
+    if (day != null && day.isNotEmpty) {
+      schedule = l10n != null ? TimezoneService.localizedWeekday(l10n, day) : day;
+    }
+    if (time != null && time.isNotEmpty) {
+      schedule = schedule.isEmpty ? time : '$schedule • $time';
+    }
+    return schedule;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    // Build schedule string
-    String schedule = '';
-    if (anime.releaseDay != null && anime.releaseDay!.isNotEmpty) {
-      schedule = anime.releaseDay!;
-    }
-    if (anime.releaseTime != null && anime.releaseTime!.isNotEmpty) {
-      schedule = schedule.isEmpty
-          ? anime.releaseTime!
-          : '$schedule • ${anime.releaseTime}';
-    }
+    final schedule = _buildScheduleText(context);
 
     return Card(
       elevation: 0,

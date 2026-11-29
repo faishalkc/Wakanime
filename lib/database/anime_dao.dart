@@ -218,6 +218,7 @@ class AnimeDao {
         a.season_year AS a_season_year,
         a.release_day AS a_release_day,
         a.release_time AS a_release_time,
+        a.release_timezone AS a_release_timezone,
         a.platform_urls AS a_platform_urls,
         a.source AS a_source,
         a.external_id AS a_external_id,
@@ -240,6 +241,7 @@ class AnimeDao {
         seasonYear: (row['a_season_year'] as num?)?.toInt() ?? DateTime.now().year,
         releaseDay: row['a_release_day'] as String?,
         releaseTime: row['a_release_time'] as String?,
+        releaseTimezone: row['a_release_timezone'] as String?,
         platformUrls: Anime.decodePlatformUrls(row['a_platform_urls']),
         source: row['a_source'] as String?,
         externalId: row['a_external_id']?.toString(),
@@ -321,6 +323,7 @@ class AnimeDao {
               'season_year': data.seasonYear,
               'release_day': data.releaseDay,
               'release_time': data.releaseTime,
+              'release_timezone': data.releaseTimezone,
               'updated_at': now,
             };
 
@@ -351,6 +354,7 @@ class AnimeDao {
               'season_year': data.seasonYear,
               'release_day': data.releaseDay,
               'release_time': data.releaseTime,
+              'release_timezone': data.releaseTimezone,
               'platform_urls': null,
               'source': data.source,
               'external_id': data.externalId,
