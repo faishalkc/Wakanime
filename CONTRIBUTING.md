@@ -26,15 +26,15 @@ Thank you for your interest in contributing to Wakanime. Because this is primari
 
 ## Code Changes
 
-- Follow the existing project structure (`lib/app/`, `lib/database/`, `lib/models/`, `lib/screens/`, `lib/services/`, `lib/widgets/`).
-- Reuse existing models, `AnimeDao`, `ImageService`, and reusable widgets instead of duplicating logic.
+- Follow the existing project structure (`lib/app/`, `lib/database/`, `lib/l10n/`, `lib/models/`, `lib/screens/`, `lib/services/`, `lib/widgets/`).
+- Reuse existing models, `AnimeDao`, `ImageService`, `TimezoneService`, ARB localization resources, and reusable widgets instead of duplicating logic.
 - Avoid unrelated refactoring or formatting changes in files you do not need to modify.
 - Do not add new packages to `pubspec.yaml` without a clear, necessary reason.
-- Preserve existing behavior, SQLite data integrity, and offline-first operation (do not turn API import into a runtime dependency).
+- Preserve existing behavior, SQLite data integrity, canonical data rules, and offline-first operation (do not turn API import into a runtime dependency).
 
 ## Testing and Validation
 
-Before submitting your changes, verify them with the project's standard Flutter checks:
+Before submitting your changes, verify them with the project's standard Flutter checks (running `flutter gen-l10n` first if `.arb` files were modified):
 
 ```bash
 flutter analyze
