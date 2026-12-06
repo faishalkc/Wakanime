@@ -1,23 +1,43 @@
-# Wakanime
+<div align="center">
+  <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhbaBm-O5hk3eZqPA_J9oVosFHloaQVhFSVPY4BdMcPSAT9V3eH35SiKr365BnCxqVco7QWpO7ZTNYmbKW3IOus5aW2WvO1UJq68kO_Ger68pzweuIyef712d4EMxSt5PvsGrHhJqmtgxefCCZ9BPf_yP4hwet5Xdq8Y9HL3QbUfGXcyv7-CuCRW5PegYc/s512/155465.png" alt="Wakanime App Icon" width="160" height="160">
+</div>
+
+<h1 align="center">Wakanime</h1>
+
+<p align="center">
+  An offline-first anime watchlist manager for Android.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Android">
+  <img src="https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white" alt="Flutter">
+  <img src="https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white" alt="Dart">
+  <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite">
+  <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT License">
+</p>
+
+---
+
+## 📱 Overview
 
 **Wakanime** is an open-source, offline-first Android anime watchlist manager built with Flutter and Material 3. Designed to keep your personal tracking private and self-contained, Wakanime stores your anime library, poster images, watchlist progress, streaming links, and preferences directly on your device—with no user accounts, cloud servers, ads, or background network activity.
 
 ---
 
-## Key Features
+## ✨ Key Features
 
-- **Offline-First Design**: Browse your seasonal library, filter your watchlist, view your weekly airing schedule, switch languages, and convert broadcast times completely offline.
-- **Seasonal Library & Watchlist Separation**: Keep every anime you want to keep track of in your local seasonal library, and promote the ones you care about into your personal watchlist (`Planned`, `Watching`, `Completed`, or `Dropped`).
-- **Weekly Airing Schedule**: Automatically filters your watchlisted anime for the current season and year, converts broadcast days and times into your chosen timezone, and arranges them chronologically from **Monday** through **Sunday**.
-- **Multiple Streaming Links per Anime**: Attach one or more streaming platforms with optional URLs to any anime from its detail page, and launch valid `http` / `https` links directly in your browser or streaming app.
-- **Offline Bilingual Interface**: Supports **English** and **Bahasa Indonesia** completely offline, automatically matching your device language (falling back to English when unavailable) or following your manual choice in Settings.
-- **Offline Timezone Conversion & Rollover**: Converts broadcast schedules into your device timezone or any manually chosen IANA timezone without requiring GPS or location permissions—accurately handling midnight, weekday, and Daylight Saving Time (DST) rollovers.
-- **Optional Seasonal API Import**: Explicitly import TV series catalogs and posters for any season and year on demand from the Tenrai API without overwriting your custom streaming links or watchlist statuses.
-- **Material 3 Theme Support**: Follow your device's light/dark appearance automatically or pick Light or Dark mode manually.
+- 💾 **Offline-First Design**: Browse your seasonal library, filter your watchlist, view your weekly airing schedule, switch languages, and convert broadcast times completely offline.
+- 📋 **Seasonal Library & Watchlist Separation**: Keep every anime you want to keep track of in your local seasonal library, and promote the ones you care about into your personal watchlist (`Planned`, `Watching`, `Completed`, or `Dropped`).
+- 📅 **Weekly Airing Schedule**: Automatically filters your watchlisted anime for the current season and year, converts broadcast days and times into your chosen timezone, and arranges them chronologically from **Monday** through **Sunday**.
+- 🎬 **Multiple Streaming Links per Anime**: Attach one or more streaming platforms with optional URLs to any anime from its detail page, and launch valid `http` / `https` links directly in your browser or streaming app.
+- 🌍 **Offline Bilingual Interface**: Supports **English** and **Bahasa Indonesia** completely offline, automatically matching your device language (falling back to English when unavailable) or following your manual choice in Settings.
+- 🕒 **Offline Timezone Conversion & Rollover**: Converts broadcast schedules into your device timezone or any manually chosen IANA timezone without requiring GPS or location permissions—accurately handling midnight, weekday, and Daylight Saving Time (DST) rollovers.
+- 📥 **Optional Seasonal API Import**: Explicitly import TV series catalogs and posters for any season and year on demand from the Tenrai API without overwriting your custom streaming links or watchlist statuses.
+- 🎨 **Material 3 Theme Support**: Follow your device's light/dark appearance automatically or pick Light or Dark mode manually.
 
 ---
 
-## Navigation Overview
+## 🧭 Navigation Overview
 
 Wakanime uses a four-tab layout:
 
@@ -35,7 +55,34 @@ In addition to the four tabs:
 
 ---
 
-## Getting Started (Build & Test)
+## 📸 Screenshots
+
+<table align="center">
+  <tr>
+    <td align="center">
+      <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiD93isCyngxkZtj2RnDu2jo6doWiDplAsBA3BMdaBnicXFeeqA2xVrB1n71nCrANmjWJknWxn_XtOSEtEaFE1C7UOaTSOshP7ZFzcndlrU9GzfdyL0vgKdr-zLZXzWRaZoHFLnnYjB9_hkLUWUdwOeMOMgCJhEQ7I6ouETWiEdiX4JhHEv-XrAfkxCi2s/s1024/158195.png" alt="Home Screen" width="200">
+    </td>
+    <td align="center">
+      <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEip9aZyiRXdqEebtafKrtrQcGWjfw4tLUBiz-qCIYk33d286cdgcj521UHou6_0mV3qa6pcCRlivzWGPPWp5QB3qu4ysBGHK6yvTTuVdYtRGdKzPreFga83RpNIUve_3QlhsoaVPpPDWBSOAQzn-OJh_A7BcYVdDQT1mdJIOF_2kJ2R-yGQAw0Bt4-6tn4/s1024/158196.png" alt="Seasons Screen" width="200">
+    </td>
+    <td align="center">
+      <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhWE9QIKedZ1ap0RPbpAL1HY9uHA9w_tSvQsf6_rITrHS6_333ci5M3xdZEN3fWNHRZqEXKMvX_MvNR83Z17UAvHWoNfNeBSrP4DgzpcSd0n7F1FP-QTWiYgrV6qg8GDbIlxoa9p2LUrn-gpSNJTnOkdP-EXuWDH_YhORRz1vOMgMECIccgmUH1TIiHwnk/s1024/158197.jpg" alt="Schedule Screen" width="200">
+    </td>
+    <td align="center">
+      <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgrbRRBC3IgdDmwaYnBJNavxCS7FJrmx7xYpH_HF44PbqZvmPq6YaihdU7NRtPtOOVVgEDjsXAfVIuRzxlC6Z1Q-hHZpDvjULMAgn25YVdV3Q1rSxP58yopUcl0adPOR_qnp6xncERlJwRv3HvZBCjndWwt3fHTDYn-7xsRMZbP2DKAIv0HeFDIDp1eQ9M/s1024/158198.png" alt="Settings Screen" width="200">
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>Home</b></td>
+    <td align="center"><b>Seasons</b></td>
+    <td align="center"><b>Schedule</b></td>
+    <td align="center"><b>Settings</b></td>
+  </tr>
+</table>
+
+---
+
+## 🚀 Getting Started (Build & Test)
 
 ### Prerequisites
 
@@ -78,15 +125,15 @@ In addition to the four tabs:
 
 ---
 
-## User Guide
+## 📖 User Guide
 
-### 1. Home (Your Watchlist)
+### 🏠 1. Home (Your Watchlist)
 
 - Displays only anime added to your watchlist, sorted alphabetically (case-insensitive).
 - Filter instantaneously using the status chips: `All`, `Planned`, `Watching`, `Completed`, and `Dropped`.
 - Search live by title at any time—the empty state adapts depending on whether your watchlist is empty, a status filter has no matches, or a search query returns nothing.
 
-### 2. Seasons (Browse, Add, and Import)
+### 🌸 2. Seasons (Browse, Add, and Import)
 
 - Defaults to the current calendar quarter and year:
   - **January – March**: `Winter`
@@ -96,13 +143,13 @@ In addition to the four tabs:
 - Use the left/right arrows on the season selector to step smoothly across seasons and year boundaries (for example, advancing past `Fall 2026` moves directly to `Winter 2027`).
 - Tap **Add Anime** (or the floating `+` button) to create a local entry manually, or tap **Import from API** to populate the currently selected season from Tenrai.
 
-### 3. Schedule (Weekly Broadcast View)
+### 📅 3. Schedule (Weekly Broadcast View)
 
 - Automatically shows only **watchlisted** anime matching the **current season and year**, across all watchlist statuses (`Planned`, `Watching`, `Completed`, `Dropped`).
 - Converts every known release schedule into your active Settings timezone **before** grouping into weekdays (**Monday** – **Sunday**) and sorting chronologically from earliest to latest (`HH:mm`), breaking ties alphabetically by title.
 - Entries missing a release day are omitted rather than guessed. If all current-season watchlist entries lack a release day, an informative empty state explains why.
 
-### 4. Managing Anime, Watchlist Status, and Streaming Links
+### 🎬 4. Managing Anime, Watchlist Status, and Streaming Links
 
 #### Adding & Editing Core Information
 
@@ -122,7 +169,7 @@ In addition to the four tabs:
 
 ---
 
-## Localization & Language Rules
+## 🌍 Localization & Language Rules
 
 Wakanime includes built-in offline translations for **English** and **Bahasa Indonesia**:
 
@@ -133,7 +180,7 @@ Wakanime includes built-in offline translations for **English** and **Bahasa Ind
 
 ---
 
-## Offline Timezone Conversion
+## 🕒 Offline Timezone Conversion
 
 Wakanime handles international broadcast schedules without internet lookups or location permissions:
 
@@ -151,7 +198,7 @@ Wakanime handles international broadcast schedules without internet lookups or l
 
 ---
 
-## Optional Seasonal API Import
+## 📥 Optional Seasonal API Import
 
 When you explicitly tap **Import from API** on the **Seasons** screen:
 
@@ -165,7 +212,7 @@ When you explicitly tap **Import from API** on the **Seasons** screen:
 
 ---
 
-## Privacy & Permissions
+## 🔒 Privacy & Permissions
 
 - **Zero Telemetry or Cloud Sync**: No analytics, crash reporting beacons, user accounts, or external servers run by Wakanime.
 - **No Location Permission**: System timezone detection uses Android's built-in timezone configuration directly—no GPS or network location permissions are requested.
@@ -173,7 +220,7 @@ When you explicitly tap **Import from API** on the **Seasons** screen:
 
 ---
 
-## Repository Structure
+## 📁 Repository Structure
 
 ```text
 android/                # Android project configuration, manifest, and native platform bridges
@@ -192,7 +239,7 @@ test/                   # Automated unit and widget tests
 
 ---
 
-## Frequently Asked Questions
+## ❓ Frequently Asked Questions
 
 **Does Wakanime require an internet connection to run?**
 No. Every core screen—Home, Seasons browsing, Schedule, Settings, Add/Edit/Detail, localization, and timezone conversion—runs offline. Internet access is used only when you manually choose **Import from API** or open an external streaming link.
@@ -208,13 +255,20 @@ Yes. Manually created anime are stored separately from API-imported entries, so 
 
 ---
 
-## Documentation & Community
+## 🤝 Documentation & Community
 
 - **[INTERNALS.md](INTERNALS.md)**: Deep-dive technical documentation (architecture diagrams, SQLite schema and migrations, timezone & localization pipelines, full class/function reference, error handling, and test coverage).
 - **[CONTRIBUTING.md](CONTRIBUTING.md)**: Guidelines for setting up, coding, testing, and submitting changes.
 - **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**: Expected community standards.
 - **[SECURITY.md](SECURITY.md)**: Security scope and responsible vulnerability disclosure.
 
-## License
+## 📄 License
 
-Wakanime is open-source software licensed under the **MIT License**. See [LICENSE.md](LICENSE.md) for the full text.
+Wakanime is open-source software licensed under the **MIT License**.<br>
+See [LICENSE.md](LICENSE.md) for the full text.
+
+---
+
+Made with Flutter and a love for anime. 🌸
+
+---
