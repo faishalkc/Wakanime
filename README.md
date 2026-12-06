@@ -1,285 +1,220 @@
-<div align="center">
-  <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhbaBm-O5hk3eZqPA_J9oVosFHloaQVhFSVPY4BdMcPSAT9V3eH35SiKr365BnCxqVco7QWpO7ZTNYmbKW3IOus5aW2WvO1UJq68kO_Ger68pzweuIyef712d4EMxSt5PvsGrHhJqmtgxefCCZ9BPf_yP4hwet5Xdq8Y9HL3QbUfGXcyv7-CuCRW5PegYc/s512/155465.png" alt="Wakanime App Icon" width="160" height="160">
-</div>
+# Wakanime
 
-<h1 align="center">Wakanime</h1>
-
-<p align="center">
-  An offline-first anime watchlist manager for Android, built with Flutter &amp; SQLite.
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Android">
-  <img src="https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white" alt="Flutter">
-  <img src="https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white" alt="Dart">
-  <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite">
-  <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT License">
-</p>
+**Wakanime** is an open-source, offline-first Android anime watchlist manager built with Flutter and Material 3. Designed to keep your personal tracking private and self-contained, Wakanime stores your anime library, poster images, watchlist progress, streaming links, and preferences directly on your device—with no user accounts, cloud servers, ads, or background network activity.
 
 ---
 
-## 📱 Overview
+## Key Features
 
-Wakanime is a personal, open-source Android application for organizing your anime watchlist without relying on an internet connection or external user accounts.
+- **Offline-First Design**: Browse your seasonal library, filter your watchlist, view your weekly airing schedule, switch languages, and convert broadcast times completely offline.
+- **Seasonal Library & Watchlist Separation**: Keep every anime you want to keep track of in your local seasonal library, and promote the ones you care about into your personal watchlist (`Planned`, `Watching`, `Completed`, or `Dropped`).
+- **Weekly Airing Schedule**: Automatically filters your watchlisted anime for the current season and year, converts broadcast days and times into your chosen timezone, and arranges them chronologically from **Monday** through **Sunday**.
+- **Multiple Streaming Links per Anime**: Attach one or more streaming platforms with optional URLs to any anime from its detail page, and launch valid `http` / `https` links directly in your browser or streaming app.
+- **Offline Bilingual Interface**: Supports **English** and **Bahasa Indonesia** completely offline, automatically matching your device language (falling back to English when unavailable) or following your manual choice in Settings.
+- **Offline Timezone Conversion & Rollover**: Converts broadcast schedules into your device timezone or any manually chosen IANA timezone without requiring GPS or location permissions—accurately handling midnight, weekday, and Daylight Saving Time (DST) rollovers.
+- **Optional Seasonal API Import**: Explicitly import TV series catalogs and posters for any season and year on demand from the Tenrai API without overwriting your custom streaming links or watchlist statuses.
+- **Material 3 Theme Support**: Follow your device's light/dark appearance automatically or pick Light or Dark mode manually.
 
-All anime entries, watchlist statuses, streaming platform links, preferences, and poster images live locally on your device using SQLite (`wakanime.db`) and local file storage (`anime_images/`). When you want to populate a seasonal TV catalog quickly, Wakanime provides an explicit manual **Import from API** workflow via Tenrai—and once imported, everything continues working completely offline.
+---
 
-## ✨ Features
+## Navigation Overview
 
-- 📋 **Personal Watchlist (Home)** — Manage watchlisted anime across four statuses (`Planned`, `Watching`, `Completed`, `Dropped`), with horizontal status filter chips, alphabetical sorting, and real-time title search.
-- 🌸 **Seasonal Browsing (Seasons)** — Browse anime by season (`Winter`, `Spring`, `Summer`, `Fall`) and year using previous/next navigation, real-time title search, manual **Add Anime**, and manual Tenrai TV import.
-- 📅 **Timezone-Aware Weekly Schedule (Schedule)** — View a chronological `Monday`–`Sunday` release schedule for watchlisted anime in the current season and year, converted to your selected Settings timezone before grouping and sorting.
-- 🎬 **Multi-Platform Streaming Links (Anime Details)** — Attach multiple streaming platforms (`PlatformLink`) with optional Direct Watch URLs to any anime directly from **Anime Details** and launch URLs cleanly on Android.
-- 🌍 **Offline Localization** — Supports **English** (`en`) and **Bahasa Indonesia** (`id`) with `System Default` detection and automatic English fallback, bundled offline via ARB resources.
-- 🕒 **Offline IANA Timezone Conversion** — Supports **System Default** (device timezone without location permissions) or **Manual** IANA timezone selection, storing canonical schedules in `Asia/Tokyo` and converting across midnight, weekday, and DST boundaries offline.
-- 📥 **Manual TV Series API Import** — Import a full season of TV series from Tenrai with sequential pagination, `HTTP 429` retry handling, broadcast timezone normalization, and atomic SQLite transactions.
-- 💾 **Offline-First Local Storage** — Persistent SQLite database (`wakanime.db`, schema v4) and local image storage (`anime_images/`), with graceful placeholders if an image file is missing.
-- 🎨 **Material 3 Settings & Data Controls** — Configure **Appearance**, **Language**, and **Timezone**, inspect database counts, or reset all local records and images.
-
-### Main Navigation
+Wakanime uses a four-tab layout:
 
 | Tab | Purpose |
-|---|---|
-| **Home** | Watchlist hub sorted alphabetically by title, with status filters and title search. |
-| **Seasons** | Seasonal catalog browser (`Winter` / `Spring` / `Summer` / `Fall` + year), manual entry, and Tenrai API import. |
-| **Schedule** | Weekly release schedule (`Monday`–`Sunday`) for current-season watchlisted anime, converted to your active timezone. |
-| **Settings** | Appearance, Language, Timezone, database statistics, data reset, and app info. |
+| --- | --- |
+| **Home** | View and search your personal watchlist, filtered by status (`All`, `Planned`, `Watching`, `Completed`, `Dropped`). |
+| **Seasons** | Browse anime saved locally for any season and year, search by title, add entries manually, or run an optional API import. |
+| **Schedule** | View a chronological Monday–Sunday release calendar for watchlisted anime airing in the current season and year. |
+| **Settings** | Customize appearance, language, and display timezone, inspect local library totals, or clear all saved data. |
 
-## 📸 Screenshots
+In addition to the four tabs:
 
-<table align="center">
-  <tr>
-    <td align="center">
-      <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiD93isCyngxkZtj2RnDu2jo6doWiDplAsBA3BMdaBnicXFeeqA2xVrB1n71nCrANmjWJknWxn_XtOSEtEaFE1C7UOaTSOshP7ZFzcndlrU9GzfdyL0vgKdr-zLZXzWRaZoHFLnnYjB9_hkLUWUdwOeMOMgCJhEQ7I6ouETWiEdiX4JhHEv-XrAfkxCi2s/s1024/158195.png" alt="Home Screen" width="200">
-    </td>
-    <td align="center">
-      <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEip9aZyiRXdqEebtafKrtrQcGWjfw4tLUBiz-qCIYk33d286cdgcj521UHou6_0mV3qa6pcCRlivzWGPPWp5QB3qu4ysBGHK6yvTTuVdYtRGdKzPreFga83RpNIUve_3QlhsoaVPpPDWBSOAQzn-OJh_A7BcYVdDQT1mdJIOF_2kJ2R-yGQAw0Bt4-6tn4/s1024/158196.png" alt="Seasons Screen" width="200">
-    </td>
-    <td align="center">
-      <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhWE9QIKedZ1ap0RPbpAL1HY9uHA9w_tSvQsf6_rITrHS6_333ci5M3xdZEN3fWNHRZqEXKMvX_MvNR83Z17UAvHWoNfNeBSrP4DgzpcSd0n7F1FP-QTWiYgrV6qg8GDbIlxoa9p2LUrn-gpSNJTnOkdP-EXuWDH_YhORRz1vOMgMECIccgmUH1TIiHwnk/s1024/158197.jpg" alt="Schedule Screen" width="200">
-    </td>
-    <td align="center">
-      <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgrbRRBC3IgdDmwaYnBJNavxCS7FJrmx7xYpH_HF44PbqZvmPq6YaihdU7NRtPtOOVVgEDjsXAfVIuRzxlC6Z1Q-hHZpDvjULMAgn25YVdV3Q1rSxP58yopUcl0adPOR_qnp6xncERlJwRv3HvZBCjndWwt3fHTDYn-7xsRMZbP2DKAIv0HeFDIDp1eQ9M/s1024/158198.png" alt="Settings Screen" width="200">
-    </td>
-  </tr>
-  <tr>
-    <td align="center"><b>Home</b></td>
-    <td align="center"><b>Seasons</b></td>
-    <td align="center"><b>Schedule</b></td>
-    <td align="center"><b>Settings</b></td>
-  </tr>
-</table>
+- **Anime Details**: Displays poster art, season and year, converted release schedule, watchlist badge (tap to add, change status, or remove), and streaming platform links (tap the tune/filter button beside **Platforms** to edit links, or tap **Edit** in the top bar to modify core details).
+- **Add / Edit Anime**: Focused forms for poster image, title, season, year, release day, and release time (with **Delete Anime** also available when editing). Streaming platforms and watchlist status are managed separately on the **Anime Details** screen.
 
-## ⚙️ Requirements & Installation
+---
 
-### Requirements
+## Getting Started (Build & Test)
 
-- Flutter SDK (tested with Dart SDK `^3.13.1`)
-- Android SDK with a connected Android device or emulator
+### Prerequisites
 
-### Setup
+- **Flutter SDK** with Dart SDK constraint `^3.13.1`
+- **Android SDK** with an Android emulator or physical Android device (debugging/USB)
 
-1. Clone or download this repository and navigate to the project root.
-2. Install dependencies and generate localization files (`flutter: generate: true` with `l10n.yaml`):
+### Setup & Verification Commands
 
+1. **Install dependencies**:
    ```bash
    flutter pub get
+   ```
+
+2. **Generate localization files** (if translation resources were updated):
+   ```bash
    flutter gen-l10n
    ```
 
-3. Verify with static analysis and tests:
-
+3. **Run static analysis**:
    ```bash
    flutter analyze
+   ```
+
+4. **Run the automated test suite**:
+   ```bash
    flutter test
    ```
 
-4. Run on your Android device or emulator:
-
+5. **Run on Android**:
    ```bash
    flutter run
    ```
 
-## 📖 User Guide
+6. **Build a release APK**:
+   ```bash
+   flutter build apk
+   ```
 
-### 🏠 Home
+> For architecture diagrams, database schemas, service workflows, and a full symbol reference, see [INTERNALS.md](INTERNALS.md).
 
-- Displays every anime currently in your watchlist, sorted alphabetically by title (`COLLATE NOCASE`).
-- Filter entries with status chips (`All`, `Planned`, `Watching`, `Completed`, `Dropped`).
-- Search watchlisted titles in real time alongside the active status filter (case-insensitive substring match).
-- Each card shows poster cover, title, converted broadcast day/time (with localized weekday name), platform summary, and watchlist status badge.
-- Tap any card to open **Anime Details**.
+---
 
-### 🌸 Seasons
+## User Guide
 
-- Opens to the current season and year by default (`Anime.currentSeasonYear()`).
-- Use `←` and `→` on `SeasonSelector` to move across seasons and years (for example, `Fall 2026` → `Winter 2027`).
-- Search titles within the currently selected season in real time.
-- Tap **Add Anime** (or `+`) to open **Add Anime**, or tap **Import from API** to import TV series for the active season and year.
+### 1. Home (Your Watchlist)
 
-### 📅 Schedule
+- Displays only anime added to your watchlist, sorted alphabetically (case-insensitive).
+- Filter instantaneously using the status chips: `All`, `Planned`, `Watching`, `Completed`, and `Dropped`.
+- Search live by title at any time—the empty state adapts depending on whether your watchlist is empty, a status filter has no matches, or a search query returns nothing.
 
-- Automatically displays watchlisted anime matching the **current season and year** (based on device date).
-- Includes all watchlist statuses (`Planned`, `Watching`, `Completed`, `Dropped`).
-- Converts each anime's stored schedule into your selected Settings timezone **before** grouping and sorting:
-  - Groups by the resulting local weekday (`Monday` through `Sunday`, displayed in the active UI language).
-  - Sorts each day chronologically by converted release time (`HH:mm`, with title tie-breaker; entries without a time sort after timed entries).
-  - Entries without a valid release day are omitted safely without errors.
-- Timezone conversion handles midnight and weekday shifts automatically. For example, from canonical Japan time (`Asia/Tokyo`) to Western Indonesia Time (`Asia/Jakarta`):
-  - `Saturday 23:30 JST` displays as `Saturday 21:30`
-  - `Sunday 01:30 JST` shifts across midnight and groups under `Saturday 23:30`
+### 2. Seasons (Browse, Add, and Import)
 
-### 🎬 Anime Management (Add, Edit & Details)
+- Defaults to the current calendar quarter and year:
+  - **January – March**: `Winter`
+  - **April – June**: `Spring`
+  - **July – September**: `Summer`
+  - **October – December**: `Fall`
+- Use the left/right arrows on the season selector to step smoothly across seasons and year boundaries (for example, advancing past `Fall 2026` moves directly to `Winter 2027`).
+- Tap **Add Anime** (or the floating `+` button) to create a local entry manually, or tap **Import from API** to populate the currently selected season from Tenrai.
 
-Anime creation/editing and watchlist/platform management are separated across screens:
+### 3. Schedule (Weekly Broadcast View)
 
-- **Add Anime**: Focused on creating core anime metadata:
-  - Optional poster image (picked from gallery)
-  - Title (`*`)
-  - Season (`*`) and Year (`*`)
-  - Optional Release Day and Release Time (`HH:mm`)
-  - Does **not** include streaming platform or watchlist controls.
-- **Edit Anime**: Follows the same form layout and field order as **Add Anime**:
-  - Change or remove the existing poster image, edit Title, Season, Year, Release Day, or Release Time, tap **Save Changes**, or tap **Delete Anime**.
-  - Displays the release schedule converted to your active Settings timezone and converts modified/completed inputs back to canonical storage on save without double-converting unchanged values.
-  - Preserves existing streaming platform links and watchlist status untouched.
-  - Deleting an anime removes the anime record, its watchlist record, and its local poster image file.
-- **Anime Details**: Read-only metadata header (poster, title, season/year, `TV Series` label when sourced from Tenrai, converted broadcast schedule) plus interactive management for:
-  - **Watchlist Status**: Tap the watchlist badge/button to add the anime, change its status (`Planned`, `Watching`, `Completed`, `Dropped`), or remove it from the watchlist while keeping the anime record.
-  - **Streaming Platforms**: Tap the compact icon button beside the **Platforms** heading to open the platform editor (`PlatformUrlsEditor`), add/edit/remove multiple paired entries (`Platform Name` + optional `Direct Watch URL`) with duplicate-name and missing-name validation, and save changes without altering unrelated anime fields. Tap any platform row that has a URL (indicated by an external-link icon) to open it in your Android browser/app.
+- Automatically shows only **watchlisted** anime matching the **current season and year**, across all watchlist statuses (`Planned`, `Watching`, `Completed`, `Dropped`).
+- Converts every known release schedule into your active Settings timezone **before** grouping into weekdays (**Monday** – **Sunday**) and sorting chronologically from earliest to latest (`HH:mm`), breaking ties alphabetically by title.
+- Entries missing a release day are omitted rather than guessed. If all current-season watchlist entries lack a release day, an informative empty state explains why.
 
-### ⚙️ Settings
+### 4. Managing Anime, Watchlist Status, and Streaming Links
 
-- **Appearance**: Switch between `System Default`, `Light Theme`, and `Dark Theme` (`theme_mode`).
-- **Language**: Switch between `System Default`, `English`, and `Bahasa Indonesia` (`language_mode`).
-- **Timezone**: Choose `System Default` (follows Android device timezone cleanly without displaying technical identifiers or UTC offsets) or `Manual` (searchable offline IANA timezone selector, `timezone_mode`).
-- **Database Statistics**: Live counts of **Total Anime Stored** and **Watchlist Entries**.
-- **Data Management**: **Clear All Data** prompts for confirmation before deleting all `anime`, `watchlist`, and `settings` records, deleting stored poster image files in `anime_images/`, and resetting theme/language/timezone notifiers to system defaults.
-- **About**: Shows app name, subtitle, and version info.
+#### Adding & Editing Core Information
 
-## 🌍 Localization
+- **Add Anime** and **Edit Anime** share a clean, consistent layout for core metadata:
+  1. **Poster Image**: Pick an image from the device gallery or clear it.
+  2. **Title** *(required)*
+  3. **Season** (`Winter`, `Spring`, `Summer`, `Fall`) & **Year** *(1900–2100)*
+  4. **Release Day** (optional, displayed in your chosen language)
+  5. **Release Time** (optional, entered in 24-hour clock format)
+- **Deleting an anime** from **Edit Anime** (after confirmation) permanently removes the anime, its watchlist membership, and its saved poster image file from local storage.
 
-Wakanime bundles offline localization using Flutter's `flutter_localizations`, `intl`, and ARB files configured in [l10n.yaml](l10n.yaml):
+#### Managing Watchlist Status & Streaming Platforms
 
-- `lib/l10n/app_en.arb` — Base English (`en`) resources
-- `lib/l10n/app_id.arb` — Bahasa Indonesia (`id`) resources
+- **Watchlist Status**: On **Anime Details**, tap the watchlist badge to set `Planned`, `Watching`, `Completed`, or `Dropped`, or choose **Remove from Watchlist**. Removing from your watchlist keeps the anime entry and poster intact in your seasonal library.
+- **Streaming Platforms**: On **Anime Details**, tap the tune icon beside **Platforms** to open the platform editor sheet. Add as many streaming entries as you like (`platform` name required, `url` optional; blank names are ignored and duplicate platform names are combined case-insensitively).
+- **Opening Links**: On **Anime Details**, tap any platform row with a URL to launch external `http` or `https` links in a browser or installed streaming app.
 
-When **Language** is set to `System Default`, Android devices configured for English or Indonesian use the matching bundle, while unsupported device locales fall back to English (`en`) via `resolveAppLocale`. Additional languages can be added later by creating another ARB file and registering its `Locale` in `supportedLocales`.
+---
 
-**What is localized vs. kept canonical:**
+## Localization & Language Rules
 
-- **Localized**: Navigation labels, screen titles, buttons, dialogs, confirmations, empty states, search hints, Settings labels, form labels/validation errors, Tenrai import progress/error messages, and displayed weekday names (`Monday`–`Sunday` ↔ `Senin`–`Minggu`).
-- **Kept canonical (never translated)**: Anime titles, streaming platform names, watch URLs, external IDs, IANA timezone identifiers, season names (`Winter`, `Spring`, `Summer`, `Fall`), and watchlist status names (`Planned`, `Watching`, `Completed`, `Dropped`). Stored SQLite values remain canonical regardless of UI language.
+Wakanime includes built-in offline translations for **English** and **Bahasa Indonesia**:
 
-## 🕒 Timezone Implementation
+- Choose **System Default**, **English**, or **Bahasa Indonesia** in **Settings → Language**.
+- Under **System Default**, supported device locales are used automatically, and any unsupported device language safely falls back to English.
+- All interface labels, tabs, buttons, dialogs, validation messages, search hints, import progress messages, error descriptions, and weekday names switch dynamically.
+- To preserve data consistency across languages, core domain labels (`Winter`, `Spring`, `Summer`, `Fall`, `Planned`, `Watching`, `Completed`, `Dropped`), anime titles, streaming platform names, URLs, and timezone identifiers remain untranslated.
 
-Timezone handling works strictly offline via `package:timezone` (`TimezoneService` in [timezone_service.dart](lib/services/timezone_service.dart)), [timezone_picker_sheet.dart](lib/widgets/timezone_picker_sheet.dart), and Android `MethodChannel("com.faishalkc.wakanime/timezone")` in [MainActivity.kt](android/app/src/main/kotlin/com/faishalkc/wakanime/MainActivity.kt) (reading `java.util.TimeZone.getDefault().id` without GPS, location permissions, or network requests).
+---
 
-- **Canonical Storage (`Asia/Tokyo`)**: Manual schedule entries and Tenrai imports with a valid broadcast timezone are normalized and persisted in canonical `Asia/Tokyo`.
-- **Settings Context**: The Settings timezone (`System Default` resolved from the Android device or `Manual` IANA selection) acts purely as the user's current context for **display conversion** and **interpreting manual user inputs** in **Add Anime** and **Edit Anime**. Changing the Settings timezone immediately updates displayed schedules across cards, details, Schedule, and Edit Anime without rewriting SQLite records.
-- **Weekday, Date & DST Rollover**: Conversions construct real `tz.TZDateTime` instances via `TimezoneService.convertBroadcast` and `TimezoneService.normalizeToCanonical` rather than fixed integer hour math, handling midnight/weekday/month/year rollovers and DST transitions accurately.
-- **No Double Conversion**: **Edit Anime** converts canonical DB values into the active Settings timezone for editing, preserves the original canonical DB fields unchanged when day and time are not modified, and only re-normalizes edited/newly entered schedules to `Asia/Tokyo`.
-- **Null Schedule Invariant**: When an anime has neither a release day nor a release time, `release_timezone` is persisted as `null` (clearing both fields in **Edit Anime** clears `release_timezone` to `null`; legacy records without `release_timezone` display safely as-is without inventing a timezone).
+## Offline Timezone Conversion
 
-## 🌐 API Import (Tenrai)
+Wakanime handles international broadcast schedules without internet lookups or location permissions:
 
-Wakanime integrates **Tenrai** (`https://api.tenrai.org/v1/seasons/{year}/{season}`) strictly as an explicit manual import action on **Seasons**—never as a runtime backend dependency.
+- **Choosing a Timezone**: In **Settings → Timezone**, select **System Default** (automatically reads your Android system timezone locally) or **Manual Selection** (browse and search every offline IANA timezone alongside its live UTC offset).
+- **How Broadcasts Are Stored & Displayed**:
+  - Schedules entered manually in **Add Anime** or **Edit Anime** are interpreted in your currently active Settings timezone and normalized to Japan Standard Time (`Asia/Tokyo`) when saved.
+  - Imported Tenrai schedules with a valid source timezone are likewise normalized to `Asia/Tokyo`—or left unspecified if the API did not provide a valid schedule or timezone.
+  - Whenever both release day and release time are cleared, no stored timezone is invented or retained.
+  - Legacy or incomplete records that have no stored source timezone are shown exactly as saved without fabricating an offset.
+  - **Settings changes never rewrite saved entries**: Changing your display timezone in Settings immediately updates converted views across **Home**, **Seasons**, **Anime Details**, **Edit Anime**, and **Schedule** without mutating existing records on disk.
+- **DST & Rollover Examples**:
+  - `Saturday 23:30` (`Asia/Tokyo`) displays as `Saturday 21:30` in `Asia/Jakarta` (WIB).
+  - `Sunday 01:30` (`Asia/Tokyo`) wraps backward across midnight to `Saturday 23:30` in `Asia/Jakarta` (WIB).
+  - Real regional timezone rules (including seasonal Daylight Saving Time transitions in zones such as `America/New_York` or `Europe/London`) are applied accurately.
 
-```text
-Select season/year in Seasons
-        ↓
-Tap "Import from API"
-        ↓
-TenraiProvider fetches TV series pages (?type=tv&filter=tv)
-        ↓
-Normalize broadcast schedules to canonical Asia/Tokyo
-        ↓
-SeasonImportService stages poster images in batches (4 at a time)
-        ↓
-AnimeDao.upsertImportedSeason commits atomic SQLite transaction
-        ↓
-Use Wakanime completely offline
-```
+---
 
-Key guarantees:
+## Optional Seasonal API Import
 
-- **TV Series Only**: Queries Tenrai with `type=tv` and `filter=tv` and filters out any non-TV items in `_mapItem`.
-- **Pagination, Retries & Error Mapping**: Fetches pages sequentially (`has_next_page`, `current_page`, `last_visible_page`, safety cap 100 pages with a polite 300ms delay between pages), retries `HTTP 429` up to 3 times honoring `Retry-After` (clamped 2–30s) and `5xx` once, and maps network/SSL/timeout/HTTP/JSON/database errors into typed `ImportErrorCode` values localized in the UI.
-- **Broadcast Timezone Handling**: Reads `broadcast.day`, `broadcast.time`, and `broadcast.timezone`. When a valid IANA `broadcast.timezone` is present with schedule info, normalizes into canonical `Asia/Tokyo` (including weekday rollovers). When both day and time are `null`, or `broadcast.timezone` is missing/`unknown`, no schedule or timezone is invented.
-- **Atomic Upsert & Staging Cleanup**: Fetches all pages and downloads images to a temporary staging directory before opening a single SQLite transaction. Critical API/pagination failures leave existing data untouched; if SQLite commit fails, newly saved image files are rolled back cleanly.
-- **Preserves Local Data**: Matches imported records by `(source, external_id)` (`"tenrai"` + `mal_id`), preserving existing `platform_urls`, `watchlist` records/statuses, and prior `image_path` if a new image download fails, while keeping manual entries (`source = null`, `external_id = null`) independent.
+When you explicitly tap **Import from API** on the **Seasons** screen:
 
-## 💾 Database & Local Storage
+- **TV Series Only**: Requests and keeps TV series for the chosen season and year while skipping movies, OVAs, specials, music, or unknown formats.
+- **Reliable Paging & Retries**: Reads pages sequentially with polite pacing between requests, automatically retries rate-limited responses (respecting server retry headers) and single temporary server errors, and shows localized stage progress (**Fetching page…**, **Preparing posters…**, **Saving to local database…**).
+- **Safe Re-Imports & Rollback**:
+  - Matching imported titles update existing imported records rather than creating duplicates.
+  - Your existing **watchlist status**, custom **streaming platform links**, and **previously saved posters** (if a new poster fails to download) are preserved.
+  - Manual entries you created yourself remain independent of API-imported entries.
+  - Individual poster download failures are counted and reported cleanly without aborting the season import, whereas critical API/database failures abort safely and clean up temporary files without leaving partial updates behind.
 
-Wakanime uses local SQLite (`wakanime.db`, currently **schema version 4**) managed in [database.dart](lib/database/database.dart) and [anime_dao.dart](lib/database/anime_dao.dart):
+---
 
-- **`anime`**: `id` (`PRIMARY KEY AUTOINCREMENT`), `title`, `image_path`, `season` (`winter`/`spring`/`summer`/`fall`), `season_year`, `release_day`, `release_time`, `release_timezone`, `platform_urls` (JSON-encoded list of `PlatformLink` objects `{platform, url}`), `source`, `external_id`, `created_at`, `updated_at`, plus partial unique index `idx_anime_source_external_id` on `(source, external_id)` where both are non-null.
-- **`watchlist`**: `id` (`PRIMARY KEY AUTOINCREMENT`), `anime_id` (`INTEGER NOT NULL UNIQUE`, `FOREIGN KEY` → `anime(id) ON DELETE CASCADE`), `status` (`planned`, `watching`, `completed`, `dropped`), `created_at`, `updated_at`.
-- **`settings`**: Key/value table storing `theme_mode`, `language_mode`, and `timezone_mode`.
-- **Non-Destructive Migrations**:
-  - `v1 → v2`: Adds `source`, `external_id`, and `idx_anime_source_external_id`.
-  - `v2 → v3`: Adds `platform_urls` and migrates any legacy single `platform` values into JSON `platform_urls` arrays.
-  - `v3 → v4`: Adds nullable `release_timezone` without destroying or guessing historical schedule timezones.
-- **Local Images**: Saved in `{appDocumentsDir}/anime_images/` as `anime_{id}_{timestamp}{ext}` (resized/compressed gallery picks or downloaded import posters), deleting replaced files only after SQLite commits.
+## Privacy & Permissions
 
-## 🔒 Privacy & Offline Architecture
+- **Zero Telemetry or Cloud Sync**: No analytics, crash reporting beacons, user accounts, or external servers run by Wakanime.
+- **No Location Permission**: System timezone detection uses Android's built-in timezone configuration directly—no GPS or network location permissions are requested.
+- **Offline Storage**: All anime metadata, watchlist records, preferences, and poster images reside strictly in the app's private Android storage. Removing all data via **Settings → Clear All Data** deletes stored database rows and cached poster image files and resets preferences to system defaults.
 
-- 💾 **Local Persistence**: All structured data (`anime`, `watchlist`, `settings`) lives in SQLite (`wakanime.db`), and posters live locally in `anime_images/`.
-- 🚫 **No Accounts, Analytics, or Location Permissions**: No login, no backend server, no cloud sync, no runtime translation APIs, and no GPS/location permission for timezone detection.
-- 📡 **Offline by Default**: Network access occurs solely when you explicitly tap **Import from API** on **Seasons** (or tap an external watch URL to open it in your browser).
+---
 
-## 📁 Project Structure
+## Repository Structure
 
 ```text
-android/                       # Android host app + MainActivity MethodChannels (url_launcher, timezone)
+android/                # Android project configuration, manifest, and native platform bridges
+assets/                 # Launcher icon assets
 lib/
-├── main.dart                  # Startup init (TimezoneService, SQLite v4, saved settings notifiers)
-├── app/                       # MaterialApp shell, l10n delegates, theme/locale/timezone listeners, routes
-├── database/                  # AppDatabase (v4 schema & migrations) and AnimeDao
-├── l10n/                      # ARB localization resources (app_en.arb, app_id.arb) & generated classes
-├── models/                    # Anime (+ PlatformLink), Watchlist/WatchlistItem, AnimeImportData
-├── screens/                   # Home, Seasons, Schedule, Settings, AddAnime, EditAnime, AnimeDetail
-├── services/                  # ImageService, TenraiProvider, SeasonImportService, TimezoneService
-└── widgets/                   # AnimeCard, AnimeSearchField, EmptyState, SeasonSelector,
-                               # PlatformUrlsEditor, TimezonePickerSheet
-
-test/                          # Unit and widget tests (import, schedule, timezone/l10n, UI, search)
+├── main.dart           # App startup initialization
+├── app/                # Theme, localization resolution, tab shell, and route setup
+├── database/           # Local SQLite database management and queries
+├── l10n/               # Offline English and Bahasa Indonesia localization resources
+├── models/             # Anime, Watchlist, Streaming Link, and Import data structures
+├── screens/            # Home, Seasons, Schedule, Settings, and Anime Add/Edit/Detail UI
+├── services/           # Local images, offline timezone logic, Tenrai client, and import pipeline
+└── widgets/            # Reusable cards, selectors, search bars, platform editors, and sheets
+test/                   # Automated unit and widget tests
 ```
 
-## ❓ FAQ
+---
 
-### What is Wakanime?
-Wakanime is an offline-first Android anime watchlist manager built with Flutter and SQLite for personal use.
+## Frequently Asked Questions
 
-### Does Wakanime require an internet connection?
-No. Browsing your watchlist, seasons, schedule, switching language/timezone, and managing anime details and platform links all work completely offline. Internet is only required when you manually tap **Import from API** or open an external streaming link.
+**Does Wakanime require an internet connection to run?**
+No. Every core screen—Home, Seasons browsing, Schedule, Settings, Add/Edit/Detail, localization, and timezone conversion—runs offline. Internet access is used only when you manually choose **Import from API** or open an external streaming link.
 
-### What is the difference between Home and Seasons?
-**Home** shows only anime in your watchlist (sorted alphabetically, with status filters and title search). **Seasons** shows the local seasonal anime catalog where you can switch seasons/years, search titles, add anime manually, or import TV series from Tenrai.
+**Why doesn't an anime I added or imported appear on Home or Schedule immediately?**
+Keeping your seasonal catalog separate from your personal watchlist prevents clutter after a large seasonal import. Open any anime and tap **Add to Watchlist** to include it in **Home** and (if it belongs to the current season and year with a release day) in **Schedule**.
 
-### Where do I manage Watchlist Status and Streaming Platforms?
-Both are managed on **Anime Details**: tap the watchlist badge to add, change, or remove watchlist status, and tap the compact button beside **Platforms** to add, edit, or remove streaming platforms and Direct Watch URLs. **Add Anime** and **Edit Anime** handle core anime info and broadcast day/time only.
+**What happens if I remove an anime from my watchlist vs. deleting it?**
+Removing it from your watchlist only clears its watchlist status—the anime, streaming links, and poster stay in your **Seasons** library. Deleting the anime from **Edit Anime** removes everything (anime record, watchlist entry, and poster file).
 
-### How does Schedule work with timezones?
-**Schedule** loads watchlisted anime matching the current season and year across all statuses, converts each anime's stored schedule into your active Settings timezone (`System Default` or `Manual`), groups entries by the converted weekday (`Monday`–`Sunday`), and sorts chronologically by converted local time.
+**Can I have both a manual anime entry and an API-imported anime with a similar title?**
+Yes. Manually created anime are stored separately from API-imported entries, so importing a season will never overwrite your custom manual entries.
 
-### Does changing Language or Timezone rewrite my saved data?
-No. Changing Language translates UI labels and displayed weekday names while keeping seasons (`Winter`, `Spring`, `Summer`, `Fall`), watchlist statuses (`Planned`, `Watching`, `Completed`, `Dropped`), anime titles, and platform names canonical. Changing Timezone updates how schedules are displayed and how new manual inputs are interpreted without modifying existing database records.
+---
 
-### Does re-importing from Tenrai overwrite my watchlist or platforms?
-No. Re-importing updates seasonal catalog metadata (`(source, external_id)`) while preserving your existing `watchlist` entries/statuses, `platform_urls` links, and prior `image_path` if a new image download fails.
+## Documentation & Community
 
-### Why is an anime not appearing in Schedule?
-An anime will not appear in **Schedule** if it is not in your watchlist, belongs to a different season or year, or does not have a valid `release_day` (`Monday`–`Sunday`).
+- **[INTERNALS.md](INTERNALS.md)**: Deep-dive technical documentation (architecture diagrams, SQLite schema and migrations, timezone & localization pipelines, full class/function reference, error handling, and test coverage).
+- **[CONTRIBUTING.md](CONTRIBUTING.md)**: Guidelines for setting up, coding, testing, and submitting changes.
+- **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**: Expected community standards.
+- **[SECURITY.md](SECURITY.md)**: Security scope and responsible vulnerability disclosure.
 
-### Where is anime data stored?
-Metadata, watchlist entries, and settings are stored locally in `wakanime.db` (SQLite), and poster images are stored locally in the app's `anime_images` directory.
+## License
 
-## 🤝 Contributing
-
-Contributions are welcome! Please review [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before opening an issue or pull request.
-
-## 📄 License
-
-This project is licensed under the MIT License — see [LICENSE.md](LICENSE.md) for details.<br>
-Made with Flutter and a love for anime. 🌸
+Wakanime is open-source software licensed under the **MIT License**. See [LICENSE.md](LICENSE.md) for the full text.
