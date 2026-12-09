@@ -266,9 +266,3 @@ Yes. Manually created anime are stored separately from API-imported entries, so 
 
 Wakanime is open-source software licensed under the **MIT License**.<br>
 See [LICENSE.md](LICENSE.md) for the full text.
-
----
-
-Made with Flutter and a love for anime. 🌸
-
----
