@@ -86,7 +86,7 @@ android/
     ├── build.gradle.kts                               # Namespace/AppId com.faishalkc.wakanime, JVM 17
     └── src/main/
         ├── AndroidManifest.xml                        # INTERNET permission + ACTION_VIEW <queries>
-        └── kotlin/com/faishalkc/wakanime/MainActivity.kt  # MethodChannels: url_launcher, timezone, app_info
+        └── kotlin/com/.../wakanime/MainActivity.kt    # MethodChannels: url_launcher, timezone, app_info
 assets/                                                # Launcher icon assets
 lib/
 ├── main.dart                                          # Startup initialization & notifier hydration
