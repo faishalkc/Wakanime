@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wakanime/app/app.dart';
@@ -673,6 +674,69 @@ void main() {
         expect(dao.lastUpdatedAnime!.releaseDay, isNull);
         expect(dao.lastUpdatedAnime!.releaseTime, isNull);
         expect(dao.lastUpdatedAnime!.releaseTimezone, isNull);
+      },
+    );
+
+    testWidgets(
+      'SettingsScreen displays dynamic package version from platform metadata and falls back to current pubspec version when unavailable',
+      (tester) async {
+        const appInfoChannel = MethodChannel('com.faishalkc.wakanime/app_info');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        final dao = _InMemoryTestDao();
+        final themeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
+        final langNotifier = ValueNotifier<String>('en');
+        final tzNotifier = ValueNotifier<String>('system');
+
+        Future<void> pumpSettings() async {
+          await tester.pumpWidget(
+            MaterialApp(
+              supportedLocales: const [Locale('en'), Locale('id')],
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: SettingsScreen(
+                themeModeNotifier: themeNotifier,
+                languageModeNotifier: langNotifier,
+                timezoneModeNotifier: tzNotifier,
+                animeDao: dao,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.scrollUntilVisible(
+            find.text('About Wakanime'),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+        }
+
+        // 1. Dynamic version returned by Android PackageInfo MethodChannel
+        messenger.setMockMethodCallHandler(appInfoChannel, (call) async {
+          if (call.method == 'getAppVersion') return '1.1.0';
+          return null;
+        });
+        await pumpSettings();
+        expect(find.text('v1.1.0'), findsOneWidget);
+        expect(find.text('v1.0.0'), findsNothing);
+
+        // 2. Updates dynamically if future build metadata exposes a newer version
+        messenger.setMockMethodCallHandler(appInfoChannel, (call) async {
+          if (call.method == 'getAppVersion') return '2.3.4';
+          return null;
+        });
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpSettings();
+        expect(find.text('v2.3.4'), findsOneWidget);
+
+        // 3. Safely falls back when platform channel is absent in host tests
+        messenger.setMockMethodCallHandler(appInfoChannel, null);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpSettings();
+        expect(find.text('v1.1.0'), findsOneWidget);
+
+        themeNotifier.dispose();
+        langNotifier.dispose();
+        tzNotifier.dispose();
       },
     );
   });

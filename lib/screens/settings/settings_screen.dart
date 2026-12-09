@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../database/anime_dao.dart';
 import '../../l10n/app_localizations.dart';
@@ -10,6 +11,7 @@ class SettingsScreen extends StatefulWidget {
   final ValueNotifier<String> timezoneModeNotifier;
   final AnimeDao? animeDao;
   final int refreshTick;
+  final Future<String?> Function()? appVersionReader;
 
   const SettingsScreen({
     super.key,
@@ -18,6 +20,7 @@ class SettingsScreen extends StatefulWidget {
     required this.timezoneModeNotifier,
     this.animeDao,
     this.refreshTick = 0,
+    this.appVersionReader,
   });
 
   @override
@@ -25,10 +28,15 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  static const MethodChannel _appInfoChannel =
+      MethodChannel('com.faishalkc.wakanime/app_info');
+  static const String _fallbackVersionName = '1.1.0';
+
   late final AnimeDao _animeDao = widget.animeDao ?? AnimeDao();
 
   int _animeCount = 0;
   int _watchlistCount = 0;
+  String _appVersion = 'v$_fallbackVersionName';
   bool _isLoading = true;
 
   @override
@@ -45,6 +53,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  String _formatVersionLabel(String? versionName) {
+    final trimmed = versionName?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return 'v$_fallbackVersionName';
+    }
+    return trimmed.startsWith('v') || trimmed.startsWith('V')
+        ? trimmed
+        : 'v$trimmed';
+  }
+
+  Future<String> _loadAppVersion() async {
+    try {
+      final rawVersion = widget.appVersionReader != null
+          ? await widget.appVersionReader!()
+          : await _appInfoChannel.invokeMethod<String>('getAppVersion');
+      return _formatVersionLabel(rawVersion);
+    } catch (_) {
+      return _formatVersionLabel(null);
+    }
+  }
+
   Future<void> _loadStats() async {
     setState(() {
       _isLoading = true;
@@ -52,11 +81,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final totalAnime = await _animeDao.countAnime();
     final totalWatchlist = await _animeDao.countWatchlist();
+    final appVersion = await _loadAppVersion();
 
     if (mounted) {
       setState(() {
         _animeCount = totalAnime;
         _watchlistCount = totalWatchlist;
+        _appVersion = appVersion;
         _isLoading = false;
       });
     }
@@ -401,9 +432,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         leading: Icon(Icons.info_outline, color: theme.colorScheme.primary),
                         title: Text(l10n.appTitle),
                         subtitle: Text(l10n.appSubtitle),
-                        trailing: const Text(
-                          'v1.0.0',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                        trailing: Text(
+                          _appVersion,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
