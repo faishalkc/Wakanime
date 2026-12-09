@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../screens/home/home_screen.dart';
@@ -137,7 +137,10 @@ class _WakanimeAppState extends State<WakanimeApp> {
             Locale('en'),
             Locale('id'),
           ],
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           localeResolutionCallback: resolveAppLocale,
           onGenerateRoute: AppRoutes.onGenerateRoute,
           builder: (context, child) {

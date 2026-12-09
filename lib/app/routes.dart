@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/anime.dart';
 import '../screens/anime/add_anime_screen.dart';
 import '../screens/anime/anime_detail_screen.dart';
