@@ -712,11 +712,12 @@ void main() {
 
         // 1. Dynamic version returned by Android PackageInfo MethodChannel
         messenger.setMockMethodCallHandler(appInfoChannel, (call) async {
-          if (call.method == 'getAppVersion') return '1.1.0';
+          if (call.method == 'getAppVersion') return '1.2.0';
           return null;
         });
         await pumpSettings();
-        expect(find.text('v1.1.0'), findsOneWidget);
+        expect(find.text('v1.2.0'), findsOneWidget);
+        expect(find.text('v1.1.0'), findsNothing);
         expect(find.text('v1.0.0'), findsNothing);
 
         // 2. Updates dynamically if future build metadata exposes a newer version
@@ -728,11 +729,11 @@ void main() {
         await pumpSettings();
         expect(find.text('v2.3.4'), findsOneWidget);
 
-        // 3. Safely falls back when platform channel is absent in host tests
+        // 3. Dynamically reads pubspec.yaml when platform channel is absent in host tests
         messenger.setMockMethodCallHandler(appInfoChannel, null);
         await tester.pumpWidget(const SizedBox.shrink());
         await pumpSettings();
-        expect(find.text('v1.1.0'), findsOneWidget);
+        expect(find.text('v1.2.0'), findsOneWidget);
 
         themeNotifier.dispose();
         langNotifier.dispose();

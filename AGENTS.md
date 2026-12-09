@@ -17,14 +17,16 @@ Preserve these core principles on every task:
 
 ## 2. Technology Stack
 
-- **Framework & Language**: Flutter with Dart (SDK constraint `^3.13.1`), Material 3 UI.
+- **Framework & Language**: Flutter with Dart (SDK constraint `^3.13.1`), Material 3 UI via standalone `material_ui` (`package:material_ui/material_ui.dart`; do not import deprecated `package:flutter/material.dart`).
 - **Database**: SQLite via `sqflite` (`wakanime.db`, schema version 4).
-- **Localization**: `flutter_localizations`, `intl`, and ARB code generation (`l10n.yaml` with `flutter: generate: true`).
+- **Localization**: `flutter_localizations` (retained for `GlobalWidgetsLocalizations` and `intl` pinning), `material_ui` (`GlobalMaterialLocalizations.delegates`), `intl`, and ARB code generation (`l10n.yaml` with `flutter: generate: true`).
 - **Timezone**: `timezone` (offline IANA database) paired with native Android device timezone lookup via `MethodChannel`.
 - **Files & Media**: `path_provider`, `path`, and `image_picker`.
+- **Android Build Toolchain**: AGP `9.3.1`, Kotlin Gradle Plugin `2.4.20`, Gradle Wrapper `9.5.0`, Java/Kotlin JVM `17`.
 - **Android Platform Channels (`android/app/src/main/kotlin/com/faishalkc/wakanime/MainActivity.kt`)**:
   - `com.faishalkc.wakanime/url_launcher` (`openUrl`) for opening `http`/`https` streaming links via Android `Intent.ACTION_VIEW` (`AndroidManifest.xml` `<queries>`).
   - `com.faishalkc.wakanime/timezone` (`getLocalTimezone`) returning `java.util.TimeZone.getDefault().id`.
+  - `com.faishalkc.wakanime/app_info` (`getAppVersion`) returning Android `PackageInfo.versionName` dynamically for the Settings About card.
 
 ## 3. Architecture & Screen Boundaries
 
@@ -34,7 +36,7 @@ See [INTERNALS.md](INTERNALS.md) for the complete directory tree, component sign
 - **`HomeScreen`**: Displays watchlisted anime sorted alphabetically (`title COLLATE NOCASE`), filter chips (`All`, `Planned`, `Watching`, `Completed`, `Dropped`), and live case-insensitive title search.
 - **`SeasonsScreen`**: Browses local anime for the selected season and year (`SeasonSelector`, defaulting to `Anime.currentSeasonYear()`), provides live title search, links to `AddAnimeScreen`, and triggers explicit manual Tenrai API import (`Import from API`).
 - **`ScheduleScreen`**: Displays weekly releases (`Monday`–`Sunday`) for watchlisted anime matching the current season and year across all statuses.
-- **`SettingsScreen`**: Manages Appearance (`theme_mode`), Language (`language_mode`), Timezone (`timezone_mode`), Database Statistics (`countAnime`, `countWatchlist`), Data Management (`Clear All Data`), and About info.
+- **`SettingsScreen`**: Manages Appearance (`theme_mode`), Language (`language_mode`), Timezone (`timezone_mode`), Database Statistics (`countAnime`, `countWatchlist`), Data Management (`Clear All Data`), and About info (displaying `v<versionName>` dynamically via `com.faishalkc.wakanime/app_info` on Android with host `pubspec.yaml` fallback in tests; never hardcode duplicate version strings in Dart).
 - **`AddAnimeScreen` & `EditAnimeScreen`**: Manage core anime fields and broadcast schedule only (**Poster image**, **Title**, **Season**, **Season Year**, **Release Day**, **Release Time**), following the same form layout and field order (`EditAnimeScreen` also includes **Delete Anime**). Neither screen displays or mutates streaming platforms or watchlist status.
 - **`AnimeDetailScreen`**: Displays read-only metadata and converted schedule, manages **Watchlist** membership/status via bottom sheet, and manages **Streaming Platforms** (`PlatformUrlsEditor` in `_EditPlatformsBottomSheet`) via the compact icon button beside the Platforms heading, plus external URL launching.
 
@@ -77,7 +79,7 @@ Tenrai integration (`https://api.tenrai.org/v1/seasons/{year}/{season}`) exists 
 
 ## 8. Localization Guidelines
 
-- Bundle all UI text offline via `flutter_localizations`, `intl`, and ARB files in `lib/l10n/` (`app_en.arb` base English, `app_id.arb` Bahasa Indonesia, configured in `l10n.yaml`).
+- Bundle all UI text offline via `flutter_localizations`, `material_ui`, `intl`, and ARB files in `lib/l10n/` (`app_en.arb` base English, `app_id.arb` Bahasa Indonesia, configured in `l10n.yaml`). `WakanimeApp` explicitly composes `[AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates]` from `package:material_ui/material_ui.dart`, and `flutter gen-l10n` emits `material_ui` imports automatically without analyzer suppressions.
 - Support `language_mode` values `'system'`, `'en'`, and `'id'` in `settings`; `resolveAppLocale` falls back to English (`en`) for unsupported device locales.
 - Localize UI labels, navigation items, buttons, dialogs, validation errors, empty states, search hints, Settings text, import progress/errors, and displayed weekdays (`TimezoneService.localizedWeekday`).
 - Keep canonical domain and user data **untranslated** in both SQLite and UI: season names (`Winter`, `Spring`, `Summer`, `Fall`), watchlist statuses (`Planned`, `Watching`, `Completed`, `Dropped`), anime titles, streaming platform names, URLs, external IDs, and IANA timezone IDs.
@@ -98,7 +100,7 @@ Tenrai integration (`https://api.tenrai.org/v1/seasons/{year}/{season}`) exists 
 ## 11. Coding & Testing Validation
 
 - Preserve existing comments and docstrings unrelated to your changes.
-- Write null-safe Dart and Material 3 widgets matching existing codebase conventions.
+- Write null-safe Dart and Material 3 widgets using `package:material_ui/material_ui.dart` matching existing codebase conventions.
 - When making changes:
   1. Run `flutter gen-l10n` if `.arb` files changed.
   2. Review modified files for minimal diff and strict adherence to these invariants.

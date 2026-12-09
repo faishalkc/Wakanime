@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../database/anime_dao.dart';
@@ -30,18 +31,20 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   static const MethodChannel _appInfoChannel =
       MethodChannel('com.faishalkc.wakanime/app_info');
-  static const String _fallbackVersionName = '1.1.0';
 
   late final AnimeDao _animeDao = widget.animeDao ?? AnimeDao();
 
   int _animeCount = 0;
   int _watchlistCount = 0;
-  String _appVersion = 'v$_fallbackVersionName';
+  String _appVersion = '';
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
+    if (!Platform.isAndroid) {
+      _appVersion = _formatVersionLabel(_readPubspecVersionSync());
+    }
     _loadStats();
     _loadAppVersion();
   }
@@ -54,10 +57,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  String? _readPubspecVersionSync() {
+    try {
+      final file = File('pubspec.yaml');
+      if (!file.existsSync()) return null;
+      for (final line in file.readAsLinesSync()) {
+        final match = RegExp(r'^\s*version:\s*([^\s#+]+)').firstMatch(line);
+        if (match != null) {
+          return match.group(1);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   String _formatVersionLabel(String? versionName) {
     final trimmed = versionName?.trim();
     if (trimmed == null || trimmed.isEmpty) {
-      return 'v$_fallbackVersionName';
+      return '';
     }
     return trimmed.startsWith('v') || trimmed.startsWith('V')
         ? trimmed
@@ -65,16 +82,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _loadAppVersion() async {
-    String resolved;
+    String? rawVersion;
     try {
-      final rawVersion = widget.appVersionReader != null
+      rawVersion = widget.appVersionReader != null
           ? await widget.appVersionReader!()
           : await _appInfoChannel.invokeMethod<String>('getAppVersion');
-      resolved = _formatVersionLabel(rawVersion);
     } catch (_) {
-      resolved = _formatVersionLabel(null);
+      rawVersion = null;
     }
 
+    if ((rawVersion == null || rawVersion.trim().isEmpty) &&
+        !Platform.isAndroid) {
+      rawVersion = _readPubspecVersionSync();
+    }
+
+    final resolved = _formatVersionLabel(rawVersion);
     if (mounted && resolved != _appVersion) {
       setState(() {
         _appVersion = resolved;

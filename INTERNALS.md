@@ -31,7 +31,7 @@ This document is the authoritative developer technical reference for **Wakanime*
 
 ## A. Architecture Overview
 
-Wakanime uses a lightweight, zero-framework **StatefulWidget + ValueNotifier + Navigator** architecture backed by local **SQLite** (`sqflite`), local filesystem image storage (`path_provider` + `image_picker`), an offline IANA timezone database (`timezone`), and ARB-generated localization (`flutter_localizations` + `intl`).
+Wakanime uses a lightweight, zero-framework **StatefulWidget + ValueNotifier + Navigator** architecture built on the standalone **`material_ui`** package (`package:material_ui/material_ui.dart`) and backed by local **SQLite** (`sqflite`), local filesystem image storage (`path_provider` + `image_picker`), an offline IANA timezone database (`timezone`), and ARB-generated localization (`flutter_localizations` + `intl`).
 
 Key architectural characteristics:
 
@@ -79,10 +79,14 @@ flowchart TD
 
 ```text
 android/
-└── app/src/main/
-    ├── AndroidManifest.xml                            # INTERNET permission + ACTION_VIEW <queries>
+├── gradle.properties                                  # AGP 9 compatibility flags (newDsl=false, builtInKotlin=false)
+├── settings.gradle.kts                                # AGP 9.3.1, Kotlin Gradle Plugin 2.4.20, flutter-plugin-loader 1.0.0
+├── gradle/wrapper/gradle-wrapper.properties           # Gradle Wrapper 9.5.0
+└── app/
     ├── build.gradle.kts                               # Namespace/AppId com.faishalkc.wakanime, JVM 17
-    └── kotlin/com/faishalkc/wakanime/MainActivity.kt  # MethodChannels: url_launcher & timezone
+    └── src/main/
+        ├── AndroidManifest.xml                        # INTERNET permission + ACTION_VIEW <queries>
+        └── kotlin/com/faishalkc/wakanime/MainActivity.kt  # MethodChannels: url_launcher, timezone, app_info
 assets/                                                # Launcher icon assets
 lib/
 ├── main.dart                                          # Startup initialization & notifier hydration
@@ -294,10 +298,10 @@ flowchart LR
   - `template-arb-file: app_en.arb`
   - `output-localization-file: app_localizations.dart`
 - **Resources**: Both `lib/l10n/app_en.arb` and `lib/l10n/app_id.arb` define **149** localization keys (`@` metadata excluded) across navigation titles, empty states, form labels/validators, watchlist/platform actions, Settings items, import stages/results/errors, and weekdays (`weekdayMonday`–`weekdaySunday`).
+- **Material Localization Delegates**: `WakanimeApp` (`lib/app/app.dart`) explicitly composes `localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates]` using `GlobalMaterialLocalizations` from `package:material_ui/material_ui.dart`. With `material_ui` declared in `pubspec.yaml`, `flutter gen-l10n` (Flutter `3.50.2`) automatically generates `import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;` in `lib/l10n/app_localizations.dart` without needing analyzer suppressions in `l10n.yaml`. `flutter_localizations` remains in `pubspec.yaml` because `GlobalMaterialLocalizations.delegates` includes `GlobalWidgetsLocalizations` and relies on `flutter_localizations` for `intl` pinning.
 - **Locale Resolution (`resolveAppLocale` in `lib/app/app.dart`)**:
-  - `'en'` → `Locale('en')`
-  - `'id'` → `Locale('id')`
-  - `'system'` / unknown → inspects `deviceLocales` / `PlatformDispatcher.instance.locales`, picks the first locale matching `AppLocalizations.supportedLocales` by `languageCode` (`en` or `id`), and falls back to `Locale('en')` when unsupported.
+  - `WakanimeApp` passes `locale: languageMode == 'system' ? null : Locale(languageMode)` and `localeResolutionCallback: resolveAppLocale`.
+  - `resolveAppLocale(Locale? deviceLocale, Iterable<Locale> supportedLocales)` matches `deviceLocale.languageCode` against `supportedLocales` (`en` or `id`) and falls back to `Locale('en')` when `deviceLocale` is `null` or unsupported.
 - **Canonical Untranslated Domain Data**: Seasons (`Winter`, `Spring`, `Summer`, `Fall`), watchlist statuses (`Planned`, `Watching`, `Completed`, `Dropped`), anime titles, user-entered platform names/URLs, external IDs, and IANA timezone IDs are never translated. Weekdays remain canonical English in SQLite and are localized only at render time via `TimezoneService.localizedWeekday(l10n, canonicalDay)`.
 
 ---
@@ -327,7 +331,7 @@ flowchart LR
 | `HomeScreen` | `lib/screens/home/home_screen.dart` | Loads `AnimeDao.getWatchlistItems(status: ...)` ordered `COLLATE NOCASE`; filters (`All`, `Planned`, `Watching`, `Completed`, `Dropped`), live case-insensitive substring search, adaptive empty states, pull-to-refresh, navigates to `AnimeDetailScreen` and reloads on return. |
 | `SeasonsScreen` | `lib/screens/seasons/seasons_screen.dart` | Defaults to `Anime.currentSeasonYear()`; hosts `SeasonSelector`, `Add Anime` button & FAB, `Import from API` button + inline progress card (`_isImporting` locks season switching/navigation), `AnimeSearchField`, `Seasonal Anime` list with localized `titlesCount`, and `AnimeCard` with optional watchlist badge. |
 | `ScheduleScreen` | `lib/screens/schedule/schedule_screen.dart` | Queries current-season/year watchlist items across all statuses; invokes `buildWeeklySchedule`; renders Monday–Sunday `DaySchedule` headers with item count and `_ScheduleAnimeTile` rows (`displayTime` or `'--:--'`, thumbnail, title, status + platform summary). |
-| `SettingsScreen` | `lib/screens/settings/settings_screen.dart` | Renders Material 3 `RadioGroup` cards for **Appearance**, **Language**, and **Timezone** (`system` vs `manual` triggering `showTimezonePickerSheet`); **Database Statistics** (`countAnime`, `countWatchlist`); **Clear All Data** (`_confirmClearData` resets all 3 notifiers to defaults); and **About** card (app title, subtitle, static version label). |
+| `SettingsScreen` | `lib/screens/settings/settings_screen.dart` | Renders Material 3 `RadioGroup` cards for **Appearance**, **Language**, and **Timezone** (`system` vs `manual` triggering `showTimezonePickerSheet`); **Database Statistics** (`countAnime`, `countWatchlist`); **Clear All Data** (`_confirmClearData` resets all 3 notifiers to defaults); and **About** card (app title, subtitle, and dynamically retrieved `v<versionName>` label via `com.faishalkc.wakanime/app_info` with host `pubspec.yaml` fallback in tests). |
 | `AddAnimeScreen` | `lib/screens/anime/add_anime_screen.dart` | Form fields strictly ordered: Poster picker, Title (required), Season dropdown + Year (`1900–2100`), Release Day dropdown (localized weekdays), Release Time (`showTimePicker` -> `'HH:mm'` with clear icon). Normalizes schedule from `defaultTimezoneId` / `timezone_mode` to `Asia/Tokyo` on save. |
 | `EditAnimeScreen` | `lib/screens/anime/edit_anime_screen.dart` | Matches `AddAnimeScreen` layout plus **Delete Anime** button (`_confirmDelete`). Converts stored canonical schedule to `_activeUserTimezoneId` for editing, skips reconversion if untouched, re-normalizes if edited, clears `releaseTimezone` if schedule removed, and keeps `platformUrls` and `watchlist` untouched. |
 | `AnimeDetailScreen` | `lib/screens/anime/anime_detail_screen.dart` | Read-only poster/header/season/(optional `'TV Series'` label when `source == 'tenrai'`); interactive watchlist pill (`_showWatchlistBottomSheet`); **Platforms** section with compact tune `IconButton` (`_showEditPlatformsSheet` → `_EditPlatformsBottomSheet`) and tappable `_PlatformReadOnlyTile` rows (`MethodChannel` `openUrl`); converted **Broadcast** row (`day · time` or `notSpecified`); top-bar Edit action pushing `EditAnimeScreen`. |
@@ -349,19 +353,25 @@ flowchart LR
 
 ### `android/app/src/main/kotlin/com/faishalkc/wakanime/MainActivity.kt`
 
-`MainActivity` extends `FlutterActivity` and overrides `configureFlutterEngine(flutterEngine: FlutterEngine)` to register two `MethodChannel` handlers:
+`MainActivity` extends `FlutterActivity` and overrides `configureFlutterEngine(flutterEngine: FlutterEngine)` to register three `MethodChannel` handlers:
 
 1. **`com.faishalkc.wakanime/url_launcher`**:
    - Method `'openUrl'` expects `{"url": String}`.
    - Rejects null/blank strings, parses `Uri.parse(rawUrl)`, verifies `scheme` is `"http"` or `"https"` (case-insensitive), creates `Intent(Intent.ACTION_VIEW, uri)` with `Intent.FLAG_ACTIVITY_NEW_TASK`, starts the activity, and returns `true` (or `false` on missing activity / invalid URI / exception).
 2. **`com.faishalkc.wakanime/timezone`**:
    - Method `'getLocalTimezone'` returns `java.util.TimeZone.getDefault().id` (an offline system IANA ID).
+3. **`com.faishalkc.wakanime/app_info`**:
+   - Method `'getAppVersion'` reads `packageManager.getPackageInfo(...)?.versionName` (using `PackageManager.PackageInfoFlags.of(0)` on Android 13 / API 33+ and `@Suppress("DEPRECATION")` fallback on older APIs) so `SettingsScreen` displays the compiled APK version dynamically without adding `package_info_plus`.
 
-### `android/app/src/main/AndroidManifest.xml` & `build.gradle.kts`
+### `android/app/src/main/AndroidManifest.xml` & Gradle Configuration
 
 - Permissions: `<uses-permission android:name="android.permission.INTERNET" />` only. Explicitly omits location permissions (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`).
 - `<queries>`: Declares `ACTION_VIEW` for `https` and `http` schemes and `ACTION_PROCESS_TEXT` (`text/plain`).
-- Gradle (`android/app/build.gradle.kts`): `namespace` and `applicationId = "com.faishalkc.wakanime"`, `compileSdk`/`minSdk`/`targetSdk` inherited from Flutter Gradle plugin, Java & Kotlin JVM target `17`, optional `key.properties` release signing config.
+- Gradle (`android/settings.gradle.kts`, `android/gradle/wrapper/gradle-wrapper.properties`, `android/app/build.gradle.kts`, `android/gradle.properties`):
+  - AGP (`com.android.application`): `9.3.1`
+  - Kotlin Gradle Plugin (`org.jetbrains.kotlin.android`): `2.4.20`
+  - Gradle Wrapper: `9.5.0` (`gradle-9.5.0-all.zip`)
+  - App module: `namespace` and `applicationId = "com.faishalkc.wakanime"`, `compileSdk`/`minSdk`/`targetSdk` inherited from Flutter Gradle plugin, Java & Kotlin JVM target `17`, optional `key.properties` release signing config, and AGP 9 Flutter compatibility flags (`android.newDsl=false`, `android.builtInKotlin=false`).
 
 ---
 
@@ -371,21 +381,18 @@ flowchart LR
 
 #### `lib/main.dart`
 
-- `Future<void> main()`:
+- `void main() async`:
   - **Parameters**: None.
-  - **Behavior**: Calls `WidgetsFlutterBinding.ensureInitialized()`, sets transparent status/nav bar `SystemChrome.setSystemUIOverlayStyle`, initializes `TimezoneService.instance.init()`, initializes `AppDatabase.instance.database`, loads `'theme_mode'`, `'language_mode'`, `'timezone_mode'` from `AnimeDao()`, creates three `ValueNotifier`s, and calls `runApp(WakanimeApp(...))`.
+  - **Behavior**: Calls `WidgetsFlutterBinding.ensureInitialized()`, sets transparent status/nav bar `SystemChrome.setSystemUIOverlayStyle`, initializes `TimezoneService.instance.init()`, initializes `AppDatabase.instance.database`, loads `'theme_mode'`, `'language_mode'`, `'timezone_mode'` from `AnimeDao()`, normalizes them inline (`'light'`/`'dark'`/`'system'`, `'en'`/`'id'`/`'system'`, trimmed timezone string or `'system'`), creates three `ValueNotifier`s, and calls `runApp(WakanimeApp(...))`.
   - **Side Effects**: Opens SQLite database (`wakanime.db`), reads Android system timezone channel, renders root widget tree.
-- `_parseThemeMode(String? value)` → `ThemeMode`: Maps `'light'` → `ThemeMode.light`, `'dark'` → `ThemeMode.dark`, everything else → `ThemeMode.system`.
-- `_normalizeLanguageMode(String? value)` → `String`: Accepts `'en'` or `'id'`; defaults all else to `'system'`.
-- `_normalizeTimezoneMode(String? value)` → `String`: Accepts `'system'` or any non-empty valid IANA zone checked via `TimezoneService.instance.normalizeIanaOrNull(value)`; defaults to `'system'`.
 
 #### `lib/app/app.dart`
 
-- `Locale resolveAppLocale({required String languageMode, List<Locale>? deviceLocales})`:
-  - **Behavior**: Returns explicit `Locale('en')` / `Locale('id')` if `languageMode` matches; when `'system'` (or unknown), iterates `deviceLocales ?? PlatformDispatcher.instance.locales` matching `AppLocalizations.supportedLocales` by `languageCode`, falling back to `Locale('en')`.
+- `Locale resolveAppLocale(Locale? deviceLocale, Iterable<Locale> supportedLocales)`:
+  - **Behavior**: Matches `deviceLocale.languageCode` against `supportedLocales`, falling back to `const Locale('en')` when `deviceLocale` is `null` or unsupported.
 - `class WakanimeApp extends StatefulWidget`:
   - **Fields**: `themeModeNotifier`, `languageModeNotifier`, `timezoneModeNotifier`.
-  - `_WakanimeAppState`: `Listenable.merge([themeModeNotifier, languageModeNotifier, timezoneModeNotifier])` drives `AnimatedBuilder` rebuilding `MaterialApp` with seed color `Color(0xFF5C6BC0)` light/dark Material 3 `ThemeData`, `AppLocalizations` delegates, `locale`, and `AppRoutes.onGenerateRoute`. `_buildOverlayStyle(Brightness)` configures translucent system bars matching light/dark contrast.
+  - `_WakanimeAppState`: `Listenable.merge([themeModeNotifier, _languageNotifier, _timezoneNotifier])` drives `AnimatedBuilder` rebuilding `MaterialApp` with seed color `Color(0xFF5C6BC0)` light/dark Material 3 `ThemeData`, explicit `localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates]` (via `package:material_ui/material_ui.dart`), `locale`, `localeResolutionCallback: resolveAppLocale`, `AppRoutes.onGenerateRoute`, and an inline `AnnotatedRegion<SystemUiOverlayStyle>` inside `MaterialApp.builder` matching light/dark contrast.
 - `class MainNavigationShell extends StatefulWidget`:
   - **Fields**: `themeModeNotifier`, `languageModeNotifier`, `timezoneModeNotifier`, `activeTimezoneId`.
   - `_MainNavigationShellState`: Tracks `_currentIndex` (`0`..`3`) and `_tabRefreshTicks` (`[0, 0, 0, 0]`). `_onTabTapped(int index)` increments `_tabRefreshTicks[index]` and switches `_currentIndex` inside `IndexedStack`. `build` renders 4-destination Material 3 `NavigationBar` (`Home`, `Seasons`, `Schedule`, `Settings`).
@@ -537,7 +544,7 @@ flowchart LR
   - `int parseReleaseTimeMinutes(String? time)`: Returns `hour * 60 + minute` or `1 << 30` sentinel for missing/invalid times.
   - `List<DaySchedule> buildWeeklySchedule(List<WatchlistItem> watchlistItems, {String? season, int? seasonYear, String? targetTimezoneId, DateTime? referenceNow})`: Filters, converts without mutating source objects, groups Mon–Sun, sorts chronologically + title tie-break.
   - `ScheduleScreen` / `_ScheduleScreenState` (`_loadSchedule`, `_navigateToDetail`) and `_ScheduleAnimeTile`.
-- **`SettingsScreen` / `_SettingsScreenState`** (`lib/screens/settings/settings_screen.dart`): `_loadStats`, `_updateTheme`, `_updateLanguage`, `_updateTimezone`, `_pickManualTimezone`, `_confirmClearData`, `build`.
+- **`SettingsScreen` / `_SettingsScreenState`** (`lib/screens/settings/settings_screen.dart`): Accepts optional `animeDao`, `refreshTick`, and `appVersionReader`; methods `_readPubspecVersionSync`, `_formatVersionLabel`, `_loadAppVersion`, `_loadStats`, `_updateTheme`, `_updateLanguage`, `_updateTimezone`, `_pickManualTimezone`, `_confirmClearData`, `build`.
 - **`AddAnimeScreen` / `_AddAnimeScreenState`** (`lib/screens/anime/add_anime_screen.dart`): `_pickImage`, `_removePickedImage`, `_selectTime`, `_saveAnime`, `build`.
 - **`EditAnimeScreen` / `_EditAnimeScreenState`** (`lib/screens/anime/edit_anime_screen.dart`): `_applyConvertedSchedule`, `_loadInitialState`, `_pickImage`, `_removeImage`, `_selectTime`, `_updateAnime`, `_confirmDelete`, `build`.
 - **`lib/screens/anime/anime_detail_screen.dart`**:
@@ -561,7 +568,7 @@ flowchart LR
 
 ### J.7 Native Android Host
 
-- **`MainActivity`** (`android/app/src/main/kotlin/com/faishalkc/wakanime/MainActivity.kt`): Registers `com.faishalkc.wakanime/url_launcher` (`openUrl`) and `com.faishalkc.wakanime/timezone` (`getLocalTimezone`).
+- **`MainActivity`** (`android/app/src/main/kotlin/com/faishalkc/wakanime/MainActivity.kt`): Registers `com.faishalkc.wakanime/url_launcher` (`openUrl`), `com.faishalkc.wakanime/timezone` (`getLocalTimezone`), and `com.faishalkc.wakanime/app_info` (`getAppVersion`).
 
 ---
 
@@ -583,14 +590,18 @@ flowchart LR
 
 ## L. Dependencies, Tooling & External Services
 
-### `pubspec.yaml` Dependencies
+### `pubspec.yaml` Metadata & Dependencies
 
-**Runtime**:
+- **Package Version**: `1.2.0+3` (`versionName = 1.2.0`, `versionCode = 3`)
+- **SDK Constraint**: `dart ^3.13.1`, `flutter: generate: true`, `uses-material-design: true`
+- **Material UI Imports**: All project UI files import `package:material_ui/material_ui.dart` (`material_ui: ^1.13.0`) rather than deprecated `package:flutter/material.dart`.
+
+**Runtime Dependencies**:
 
 - `flutter` (SDK)
-- `flutter_localizations` (SDK)
-- `intl: any`
-- `cupertino_icons: ^1.0.8`
+- `flutter_localizations` (SDK — required for `GlobalWidgetsLocalizations` and `intl` pinning)
+- `intl: any` (`0.20.3` resolved)
+- `material_ui: ^1.13.0` (`1.13.0` resolved; transitively brings `cupertino_ui 1.1.8`)
 - `sqflite: ^2.4.6`
 - `path_provider: ^2.1.6`
 - `path: ^1.9.1`
@@ -601,11 +612,18 @@ flowchart LR
 
 - `flutter_test` (SDK)
 - `flutter_lints: ^6.0.0` (configured in `analysis_options.yaml`)
-- `flutter_launcher_icons: ^0.14.4`
-- `rename_app: ^1.6.6`
-- `change_app_package_name: ^1.5.0`
+- `flutter_launcher_icons: ^0.14.4` (configured in `pubspec.yaml` for `assets/icons/app_icon.png`)
 
-**SDK Constraint**: `dart ^3.13.1`, `flutter: generate: true`, `uses-material-design: true`.
+### Transitive Dependency Constraints & Compatibility Notes
+
+`pubspec.yaml` currently uses normal dependency resolution with **no active `dependency_overrides`**. Four transitive packages remain constrained below their latest published versions on pub.dev by upstream or Flutter SDK bounds:
+
+- **`cross_file` (`0.3.5+5` resolved vs. `0.4.0` latest)**: Constrained to `^0.3.x` by `image_picker_platform_interface 2.11.2` and `file_selector_*` (under `image_picker 1.2.4`). `cross_file 0.4.0` removes `XFile.path`, `XFile(String path)`, `XFile.fromData`, `XFile.saveTo()`, and `XFile.mimeType`, which breaks both `image_picker_platform_interface` and `ImageService.pickImage()` (`pickedFile.path`). Must remain on `0.3.5+5` until upstream `image_picker` / `file_selector` releases adopt `cross_file ^0.4.0`.
+- **`cli_util` (`0.4.2` resolved vs. `0.6.2` latest)**: Constrained to `^0.4.1` by `flutter_launcher_icons 0.14.4`.
+- **`material_color_utilities` (`0.13.0` resolved vs. `0.13.1` latest)**: Exact pin in the installed Flutter `3.50.2` SDK (`flutter` package).
+- **`test_api` (`0.7.14` resolved vs. `0.7.16` latest)**: Exact pin in the installed Flutter `3.50.2` SDK (`flutter_test` package).
+
+*(Experimental overrides such as `cli_util: ^0.6.2`, `material_color_utilities: ^0.13.1`, and `test_api: ^0.7.16` were verified as compatible in isolation, but are **not** permanent architectural requirements and are intentionally omitted from `pubspec.yaml` to keep normal Flutter SDK resolution clean.)*
 
 ### External API Contract (Manual Import Only)
 
@@ -624,7 +642,7 @@ All automated unit and widget tests live in `test/`:
 | File | Coverage & Key Doubles |
 | --- | --- |
 | `test/widget_test.dart` | `Anime` `toMap`/`fromMap`, `platformUrls` normalization/decoding/malformed JSON/legacy fallback, `copyWith`; `Watchlist` serialization & status labels. |
-| `test/localization_timezone_test.dart` | `resolveAppLocale` fallback (`en`, `id`, unsupported locales), `TimezoneService.localizedWeekday`, `convertBroadcast` & `normalizeToCanonical` across `Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, `Asia/Tokyo`, `America/New_York`, `Europe/London` (DST + rollovers), `TenraiProvider` broadcast normalization, and widget integration tests (`SettingsScreen`, `AnimeCard`, `AddAnimeScreen`, `EditAnimeScreen`) using `_InMemoryTestDao`. |
+| `test/localization_timezone_test.dart` | `resolveAppLocale` fallback (`en`, `id`, unsupported locales), `TimezoneService.localizedWeekday`, `convertBroadcast` & `normalizeToCanonical` across `Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, `Asia/Tokyo`, `America/New_York`, `Europe/London` (DST + rollovers), `TenraiProvider` broadcast normalization, and widget integration tests (`SettingsScreen` language/timezone/dynamic package version retrieval, `AnimeCard`, `AddAnimeScreen`, `EditAnimeScreen`) using `_InMemoryTestDao`. |
 | `test/platform_urls_test.dart` | `PlatformUrlsEditor` add/remove/validation/submission and `AnimeDetailScreen` platform display, empty state, modal platform editing preserving title/schedule/watchlist, and external URL launch callback tests using `_FakeAnimeDao`. |
 | `test/schedule_test.dart` | `parseReleaseTimeMinutes`, `buildWeeklySchedule` weekday ordering, chronological sorting, empty/missing day filtering, multi-status season filtering, `Anime.currentSeasonYear`, midnight rollover, DST shifts, and WIT/WITA/WIB conversion without mutating source models. |
 | `test/search_test.dart` | `AnimeSearchField` typing and clear button state tests. |
@@ -638,3 +656,5 @@ flutter gen-l10n
 flutter analyze
 flutter test
 ```
+
+> **Windows Build Note**: If the repository lives in a directory path containing commas (for example, `D:\Aplikasi, Program, atau Web\...`), Flutter's `KernelSnapshot` step can fail URI path parsing during `flutter build apk`. Map the workspace temporarily with `subst` (for example, `subst X: "<project_path>"`), run `flutter build apk` from `X:\`, and remove the mapping afterward (`subst X: /d`).
