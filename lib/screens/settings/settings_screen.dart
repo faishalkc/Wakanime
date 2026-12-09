@@ -43,6 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _loadStats();
+    _loadAppVersion();
   }
 
   @override
@@ -63,14 +64,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
         : 'v$trimmed';
   }
 
-  Future<String> _loadAppVersion() async {
+  Future<void> _loadAppVersion() async {
+    String resolved;
     try {
       final rawVersion = widget.appVersionReader != null
           ? await widget.appVersionReader!()
           : await _appInfoChannel.invokeMethod<String>('getAppVersion');
-      return _formatVersionLabel(rawVersion);
+      resolved = _formatVersionLabel(rawVersion);
     } catch (_) {
-      return _formatVersionLabel(null);
+      resolved = _formatVersionLabel(null);
+    }
+
+    if (mounted && resolved != _appVersion) {
+      setState(() {
+        _appVersion = resolved;
+      });
     }
   }
 
@@ -81,13 +89,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final totalAnime = await _animeDao.countAnime();
     final totalWatchlist = await _animeDao.countWatchlist();
-    final appVersion = await _loadAppVersion();
 
     if (mounted) {
       setState(() {
         _animeCount = totalAnime;
         _watchlistCount = totalWatchlist;
-        _appVersion = appVersion;
         _isLoading = false;
       });
     }

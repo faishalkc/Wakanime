@@ -703,7 +703,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           await tester.scrollUntilVisible(
-            find.text('About Wakanime'),
+            find.text('About'),
             200,
             scrollable: find.byType(Scrollable).first,
           );
